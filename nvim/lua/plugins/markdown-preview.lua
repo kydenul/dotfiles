@@ -1,5 +1,19 @@
 -- markdown-preview.nvim: live preview in the browser (complements render-markdown.nvim, which renders in-buffer)
 
+-- Kill preview servers left by other nvim instances so the fixed port is free
+local function kill_stale_preview()
+  local me = tostring(vim.fn.getpid())
+  local pids = vim.fn.systemlist({ "lsof", "-t", "-iTCP:" .. vim.g.mkdp_port, "-sTCP:LISTEN" })
+  for _, pid in ipairs(pids) do
+    local info = vim.trim(vim.fn.system({ "ps", "-p", pid, "-o", "ppid=,args=" }))
+    local ppid = info:match("^(%d+)")
+    -- Only touch markdown-preview servers that don't belong to this nvim
+    if ppid ~= me and info:find("markdown-preview.nvim", 1, true) then
+      vim.uv.kill(tonumber(pid), "sigterm")
+    end
+  end
+end
+
 return {
   "iamcco/markdown-preview.nvim",
   cmd = { "MarkdownPreviewToggle", "MarkdownPreview", "MarkdownPreviewStop" },
@@ -18,6 +32,14 @@ return {
     vim.g.mkdp_echo_preview_url = 1
   end,
   keys = {
-    { "<leader>mp", "<cmd>MarkdownPreviewToggle<cr>", ft = "markdown", desc = "Markdown preview (browser)" },
+    {
+      "<leader>mp",
+      function()
+        kill_stale_preview()
+        vim.cmd("MarkdownPreviewToggle")
+      end,
+      ft = "markdown",
+      desc = "Markdown preview (browser)",
+    },
   },
 }
