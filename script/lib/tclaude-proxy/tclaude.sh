@@ -130,9 +130,12 @@ daemon_log_dir() {
 # had a dedicated row). Re-probed 2026-11-08 on the same build, after upstream
 # renamed hy4-preview to hy4: hy4 still empty, claude-haiku-5-5 sends a real
 # signature. 2026-11-21 on tclaude 0.1.11: the new claude-hy4flash is empty too
-# (covered by the claude-hy4 prefix); upstream dropped hy3 and glm-5.2. If a glm
-# model flips to empty again, re-add a longer prefix row above the `claude-glm-`
-# one — longest prefix wins.
+# (covered by the claude-hy4 prefix); upstream dropped hy3 and glm-5.2. Re-probed
+# 2026-12-01 on tclaude 0.1.12 (all 19 advertised ids, bare and `[1m]`): hy4,
+# hy4flash, echo, kimi-k3 and kimi-k3.1-pro emit no signature_delta (empty);
+# glm-5.3*, deepseek-v4*, opus-4-6/4-8/5 and sonnet-4-6 sign normally. No table
+# change was needed. If a glm model flips to empty again, re-add a longer prefix
+# row above the `claude-glm-` one — longest prefix wins.
 PI_MODEL_META=$(
     cat <<'EOF'
 claude-opus-       200000  128000   true  false
@@ -174,7 +177,7 @@ EOF
 )
 
 # Advertised by /v1/models but rejected upstream (400 11102 "service info not
-# found"; re-verified 2026-11-21 on tclaude 0.1.11). Left in pi's model list they
+# found"; re-verified 2026-12-01 on tclaude 0.1.12). Left in pi's model list they
 # are dead picker entries, and they are what PI_EXTRA_MODELS replaces. Every other
 # `[1m]` id the gateway lists — and its bare form — returns 200.
 # Drop an id from here once upstream registers it.
