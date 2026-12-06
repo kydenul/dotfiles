@@ -170,7 +170,7 @@ class TCodexTests(unittest.TestCase):
     def test_both_pi_writers_share_lock_and_preserve_providers(self):
         # Exercise tclaude's actual embedded writer alongside the Python helper.
         shell = MODULE_PATH.with_name("tclaude.sh").read_text()
-        writer = shell.split('"$PI_EXCLUDE_MODELS" <<\'PY\'\n', 1)[1].split('\nPY', 1)[0]
+        writer = shell.split('"$PI_EXCLUDE_MODELS"', 1)[1].split("<<'PY'\n", 1)[1].split('\nPY', 1)[0]
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"models.json"
             path.write_text('{"providers":{"other":{"models":[]}}}')
@@ -193,7 +193,7 @@ io.open = tracked_open(io.open)
 '''
             with Path(str(path)+".lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                claude = subprocess.Popen([sys.executable, "-B", "-c", instrument+'\nexec('+repr(writer)+')', str(path), "http://127.0.0.1:4000", "placeholder", "1", "tclaude", "test-session", "claude-test", "", "", ""], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                claude = subprocess.Popen([sys.executable, "-B", "-c", instrument+'\nexec('+repr(writer)+')', str(path), "http://127.0.0.1:4000", "placeholder", "1", "tclaude", "test-session", "claude-test", "", "", "", "0", "0"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 code = f'import importlib.util; s=importlib.util.spec_from_file_location("proxy",{str(MODULE_PATH)!r}); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.sync_file({str(path)!r},{{"baseUrl":"http://127.0.0.1:5000","models":[]}},True)'
                 codex = subprocess.Popen([sys.executable, "-B", "-c", instrument+'\n'+code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
@@ -299,6 +299,43 @@ class ProxyCliTests(unittest.TestCase):
         self.assertIn("tclaude-proxy agent install", result.stdout)
         self.assertIn("tclaude-proxy logs", result.stdout)
         self.assertLess(result.stdout.index("start"), result.stdout.index("sync-ccswitch"))
+
+    def test_ensure_refreshes_existing_pi_provider_only(self):
+        meta = self.home / ".tclaude/tcli/daemon/metadata.json"
+        meta.parent.mkdir(parents=True)
+        meta.write_text('{"url":"http://127.0.0.1:4000","port":4000,"pid":10}')
+        self.command("curl", 'case "$*" in *"/v1/models"*) '
+                     'echo \'{"data":[{"id":"claude-test[1m]"}]}\' ;; '
+                     '*) echo \'{"ok":true}\' ;; esac')
+
+        # No models.json yet: the launchd refresh must not create one.
+        result = self.run_cli("ensure", "tclaude")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.home / "pi/models.json").exists())
+
+        pi_dir = self.home / "pi"
+        pi_dir.mkdir()
+        models_file = pi_dir / "models.json"
+        models_file.write_text(json.dumps({"providers": {
+            "other": {"models": []},
+            "tclaude": {"baseUrl": "http://127.0.0.1:3999", "models": []},
+        }}))
+        result = self.run_cli("ensure", "tclaude")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(models_file.read_text())
+        provider = data["providers"]["tclaude"]
+        self.assertEqual(provider["baseUrl"], "http://127.0.0.1:4000")
+        self.assertEqual([model["id"] for model in provider["models"]],
+                         ["claude-test[1m]", "claude-sonnet-5-5", "claude-opus-5-5"])
+        self.assertEqual(data["providers"]["other"], {"models": []})
+        self.assertTrue((pi_dir / "models.json.bak").exists())
+
+        # Already in step: a second tick must not rewrite (or re-back-up) the file.
+        before = models_file.stat().st_mtime_ns
+        result = self.run_cli("ensure", "tclaude")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(models_file.stat().st_mtime_ns, before)
+        self.assertNotIn("NOOP", result.stdout)
 
     def test_start_and_ensure_share_gateway_behavior(self):
         meta = self.home / ".tclaude/tcli/daemon/metadata.json"

@@ -273,6 +273,7 @@ cmd_status() {
 cmd_ensure() {
     if daemon_healthy; then
         success "daemon already healthy at $(daemon_url)"
+        refresh_pi_claude
         return 0
     fi
 
@@ -313,6 +314,9 @@ cmd_ensure() {
     rm -f "$out_file"
 
     if [ "$healthy" -eq 1 ]; then
+        # A restart can come back on a different port, so refresh the provider
+        # here rather than waiting for the next five-minute tick.
+        refresh_pi_claude
         return 0
     fi
     return 1
@@ -708,19 +712,29 @@ PY
 # cc-switch pick it up — not to touch the cc-switch DB.
 #
 # Only providers.tclaude is touched; pi's other providers are preserved.
+#
+# mode=ensure is the launchd path: refresh an existing provider only, and stay
+# silent unless something actually changed.
 sync_pi_claude() {
-    local apply="$1"
-    local url models
+    local apply="$1" mode="${2:-interactive}"
+    local existing_only=0 quiet=0 url models
+
+    if [ "$mode" = "ensure" ]; then
+        existing_only=1
+        quiet=1
+    fi
 
     # Same guard as sync_claude — see the note there.
     url="$(cmd_url)" || return 1
     [ -n "$url" ] || return 1
 
-    section "pi"
-    info "daemon url: $url"
+    if [ "$quiet" -eq 0 ]; then
+        section "pi"
+        info "daemon url: $url"
 
-    if ! command -v pi >/dev/null 2>&1; then
-        warn "pi not installed — continuing anyway (config is harmless until pi shows up)"
+        if ! command -v pi >/dev/null 2>&1; then
+            warn "pi not installed — continuing anyway (config is harmless until pi shows up)"
+        fi
     fi
 
     models="$(gateway_models)"
@@ -731,11 +745,19 @@ sync_pi_claude() {
 
     python3 - "$PI_MODELS" "$url" "$PLACEHOLDER_TOKEN" "$apply" \
         "$PI_PROVIDER_KEY" "$PI_SESSION_ID" "$models" "$PI_MODEL_META" "$PI_EXTRA_MODELS" \
-        "$PI_EXCLUDE_MODELS" <<'PY'
+        "$PI_EXCLUDE_MODELS" "$existing_only" "$quiet" <<'PY'
 import fcntl, json, os, shutil, sys
 
-path, url, token, apply, key, session_id, models_raw, meta_raw, extras_raw, exclude_raw = sys.argv[1:11]
+(path, url, token, apply, key, session_id, models_raw, meta_raw, extras_raw,
+ exclude_raw, existing_only, quiet) = sys.argv[1:13]
 apply = apply == "1"
+existing_only = existing_only == "1"
+quiet = quiet == "1"
+
+# The launchd refresh must never create pi's config; it only keeps an existing
+# provider in step with the gateway.
+if existing_only and not os.path.exists(path):
+    sys.exit(0)
 
 # Serialize read/merge/write with tcodex's background port refresh. Dry-run
 # remains read-only. Keep the descriptor alive until this process exits.
@@ -853,17 +875,22 @@ if existing is not None and not isinstance(existing, dict):
     print(f"         ERROR  {path} provider '{key}' is not an object — leaving it alone")
     sys.exit(1)
 
+if existing_only and existing is None:
+    sys.exit(0)
+
 current = (existing or {}).get("baseUrl", "")
 
 # Never clobber a provider someone pointed at a real remote endpoint.
 if current and "127.0.0.1" not in current and "localhost" not in current:
-    print(f"         SKIP  third-party endpoint left alone: {current}")
+    if not quiet:
+        print(f"         SKIP  third-party endpoint left alone: {current}")
     sys.exit(0)
 
 up_to_date = existing == provider
 
 if up_to_date:
-    print(f"         NOOP  provider '{key}' already correct ({len(models)} models)")
+    if not quiet:
+        print(f"         NOOP  provider '{key}' already correct ({len(models)} models)")
     sys.exit(0)
 
 if existing is None:
@@ -892,6 +919,13 @@ with open(path, "w") as f:
     f.write("\n")
 print(f"         {change}  ({len(models)} models){backup}")
 PY
+}
+
+# Keep pi's tclaude model list following the gateway, the way tcodex.py refreshes
+# its provider on every ensure. Best effort: a dead gateway must not mark the
+# launchd job (or `ensure`) as failed.
+refresh_pi_claude() {
+    sync_pi_claude 1 ensure || true
 }
 
 sync_pi() {

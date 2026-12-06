@@ -268,7 +268,8 @@ implementation and regression tests are in `script/lib/tclaude-proxy/`
   unless `--apply`)
 - `tclaude-proxy agent install` — installs a launchd agent
   (`com.kyden.tclaude-proxy`) that runs `tclaude-proxy ensure` every 5 min to
-  keep both installed gateways alive; `script/tclaude-proxy-agent.sh` is a compatibility entry
+  keep both installed gateways alive and refresh Pi's existing provider model
+  lists from the live `/v1/models`; `script/tclaude-proxy-agent.sh` is a compatibility entry
 - `.zshrc` already adds `~/.dotfiles/script` to `$PATH`
 
 Key facts:

@@ -293,8 +293,7 @@ tclaude-proxy sync-ccswitch pi           # 预览
 tclaude-proxy sync-ccswitch pi --apply   # 写入 ~/.pi/agent/models.json
 ```
 
-写进去的 provider 长这样（模型清单由脚本从 `/v1/models` 动态生成，
-网关上新模型后重跑一次即可跟进）：
+写进去的 provider 长这样（模型清单由脚本从 `/v1/models` 动态生成）：
 
 ```json
 {
@@ -367,7 +366,10 @@ tclaude-proxy sync-ccswitch pi --apply   # 同步两个 provider，原文件备�
 ```
 
 后台网关重启会刷新已配置 tcodex provider 的端口；正在运行的 Pi 打开 `/model`
-重读 `models.json`。初次预览前先执行 `ensure tcodex`；预览不启动进程或写配置。
+重读 `models.json`。tclaude 和 tcodex 一样，`ensure` 每次都会用网关上最新的
+`/v1/models` 刷新**已存在**的 provider（launchd 每 5 分钟一次），所以上游增删模型
+会自动跟进，只在确有变化时改写并打印；首次创建 provider 仍需 `--apply`。
+初次预览前先执行 `ensure tcodex`；预览不启动进程或写配置。
 离线回归测试：`python3 -B script/lib/tclaude-proxy/proxy_test.py`。
 
 ### 4.3 坑：pi 的 `x-api-key` 会被网关拒掉
