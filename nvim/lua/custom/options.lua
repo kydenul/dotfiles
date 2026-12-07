@@ -65,6 +65,7 @@ vim.opt.splitright = true -- open new horizontal splits right
 vim.opt.termguicolors = true -- enabl 24-bit RGB color in the TUI
 vim.opt.signcolumn = "yes:1"
 vim.opt.showmode = false -- we are experienced, wo don't need the "-- INSERT --" mode hint
+vim.opt.cmdheight = 0 -- noice 接管了 cmdline/消息，去掉底部常驻的空白命令行，让 statusline 贴底
 vim.opt.conceallevel = 2
 
 -- Searching
