@@ -10,51 +10,26 @@ vim.o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 vim.o.statuscolumn =
   '%=%l%s%#FoldColumn#%{foldlevel(v:lnum) > foldlevel(v:lnum - 1) ? (foldclosed(v:lnum) == -1 ? "" : "") : " " }%*'
 
--- Source: https://www.reddit.com/r/neovim/comments/1fzn1zt/custom_fold_text_function_with_treesitter_syntax/
-local function fold_virt_text(result, start_text, lnum)
-  local text = ""
-  local hl
-  for i = 1, #start_text do
-    local char = start_text:sub(i, i)
-    local new_hl
-
-    -- if semantic tokens unavailable, use treesitter hl
-    local sem_tokens = vim.lsp.semantic_tokens.get_at_pos(0, lnum, i - 1)
-    if sem_tokens and #sem_tokens > 0 then
-      new_hl = "@" .. sem_tokens[#sem_tokens].type
-    else
-      local captured_highlights = vim.treesitter.get_captures(0, { lnum, i - 1 })
-      if captured_highlights[#captured_highlights] then
-        new_hl = "@" .. captured_highlights[#captured_highlights].capture
-      end
-    end
-
-    if new_hl then
-      if new_hl ~= hl then
-        -- as soon as new hl appears, push substring with current hl to table
+-- 折叠头按 treesitter capture 着色（不再查 LSP semantic tokens），后面追加折叠行数
+function _G.custom_foldtext()
+  local start = vim.v.foldstart
+  local line = vim.fn.getline(start):gsub("\t", string.rep(" ", vim.o.tabstop))
+  local result, text, hl = {}, "", nil
+  for i = 1, #line do
+    local caps = vim.treesitter.get_captures(0, { start - 1, i - 1 })
+    local new_hl = caps[#caps] and ("@" .. caps[#caps].capture) or nil
+    if new_hl and new_hl ~= hl then
+      if text ~= "" then
         table.insert(result, { text, hl })
-        text = ""
-        hl = nil
       end
-      text = text .. char
+      text = ""
       hl = new_hl
-    else
-      text = text .. char
     end
+    text = text .. line:sub(i, i)
   end
   table.insert(result, { text, hl })
-end
-
-function _G.custom_foldtext()
-  local start_text = vim.fn.getline(vim.v.foldstart):gsub("\t", string.rep(" ", vim.o.tabstop))
-  local nline = vim.v.foldend - vim.v.foldstart
-  local result = {}
-  fold_virt_text(result, start_text, vim.v.foldstart - 1)
-  -- table.insert(result, { '◖', '@comment.warning.gitcommit' })
-  -- table.insert(result, { '↙ ' .. nline .. ' lines', '@comment.warning' })
-  -- table.insert(result, { '◗', '@comment.warning.gitcommit' })
   table.insert(result, { "  ", nil })
-  table.insert(result, { "󰛁 " .. nline .. " lines folded", "@comment" })
+  table.insert(result, { "󰛁 " .. (vim.v.foldend - start) .. " lines folded", "@comment" })
   return result
 end
 
