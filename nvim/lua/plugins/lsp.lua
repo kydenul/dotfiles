@@ -9,8 +9,6 @@ return {
     "neovim/nvim-lspconfig",
     "WhoIsSethDaniel/mason-tool-installer.nvim",
 
-    -- LSP Kind Icons
-    { "onsails/lspkind.nvim", event = { "VimEnter" } },
     -- Todo comments
     {
       "folke/todo-comments.nvim",

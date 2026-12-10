@@ -7,7 +7,6 @@ return {
   version = "1.*",
 
   dependencies = {
-    "onsails/lspkind.nvim",
     "brenoprata10/nvim-highlight-colors",
     "rafamadriz/friendly-snippets",
     { "L3MON4D3/LuaSnip", version = "v2.*" },
@@ -189,20 +188,6 @@ return {
   },
 
   config = function(_, opts)
-    -- Set kind_icons: prefer lspkind if available, fallback to custom icons
-    local has_lspkind, lspkind = pcall(require, "lspkind")
-    if has_lspkind and lspkind.symbol_map then
-      -- Use lspkind's preset icons
-      local icons = vim.deepcopy(lspkind.symbol_map)
-
-      -- Add custom icons for AI completions
-      icons.Copilot = ""
-      icons.Windsurf = ""
-      icons.Codeium = ""
-
-      opts.appearance.kind_icons = icons
-    end
-
     require("blink.cmp").setup(opts)
 
     -- Set highlight groups for blink-cmp (matching nvim-cmp colors)

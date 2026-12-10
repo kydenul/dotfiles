@@ -11,9 +11,7 @@ return {
     { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },
     "nvim-treesitter/nvim-treesitter-context",
     "windwp/nvim-ts-autotag",
-    "JoosepAlviste/nvim-ts-context-commentstring",
     "andymass/vim-matchup",
-    "mfussenegger/nvim-treehopper",
 
     -- ==============================================================
     -- Rainbow Delimiters
@@ -126,11 +124,6 @@ return {
     },
   },
   config = function(_, opts)
-    -- ts_context_commentstring setup (must be called before treesitter)
-    require("ts_context_commentstring").setup({
-      enable_autocmd = false, -- disable deprecated autocmd, use manual or integration instead
-    })
-
     -- Auto tag setup (auto close/rename HTML/JSX tags)
     require("nvim-ts-autotag").setup({
       opts = {
