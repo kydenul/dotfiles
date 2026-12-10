@@ -169,7 +169,7 @@ Modern Neovim configuration powered by **lazy.nvim** with comprehensive LSP supp
 
 **Requirements**:
 
-- [Neovim 0.12+](https://github.com/neovim/neovim/releases) (config uses `vim.lsp.enable` / `vim.lsp.config`)
+- [Neovim 0.13+](https://github.com/neovim/neovim/releases) (config uses `vim.lsp.enable` / `vim.lsp.config`)
 - [Nerd Font](https://www.nerdfonts.com/) (for icons)
 
 **Configuration Structure**:

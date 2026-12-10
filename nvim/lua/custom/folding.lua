@@ -23,7 +23,7 @@ local function fold_virt_text(result, start_text, lnum)
     if sem_tokens and #sem_tokens > 0 then
       new_hl = "@" .. sem_tokens[#sem_tokens].type
     else
-      local captured_highlights = vim.treesitter.get_captures_at_pos(0, lnum, i - 1)
+      local captured_highlights = vim.treesitter.get_captures(0, { lnum, i - 1 })
       if captured_highlights[#captured_highlights] then
         new_hl = "@" .. captured_highlights[#captured_highlights].capture
       end

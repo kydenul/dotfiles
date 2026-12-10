@@ -104,7 +104,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   desc = "Highlight yanked text",
   group = vim.api.nvim_create_augroup("kyden-yank-highlight", { clear = true }),
   callback = function()
-    vim.hl.on_yank({ higroup = "CurSearch", timeout = 360 })
+    vim.hl.hl_op({ higroup = "CurSearch", timeout = 360 })
   end,
 })
 

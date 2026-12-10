@@ -16,7 +16,7 @@ This is a personal dotfiles repository for configuring development environments 
 
 ### Neovim Setup
 ```bash
-# Install Neovim (requires 0.12+; config uses vim.lsp.enable / vim.lsp.config / vim.uv)
+# Install Neovim (requires 0.13+; config uses vim.lsp.enable / vim.lsp.config / vim.uv)
 brew install neovim
 
 # Dependencies for plugins
@@ -109,7 +109,7 @@ nvim/
    - `custom.options` - Vim options (loaded last to ensure overrides work)
 
 2. Plugins are lazy-loaded via `lazy.nvim` with automatic bootstrapping on first run
-3. LSP servers are configured with Neovim 0.12's native `vim.lsp.enable` / `vim.lsp.config` in `plugins/lsp.lua` plus per-server files under `lsp/`. Most are installed by Mason, but **gopls is not Mason-managed**: it is `go install`ed to `~/go/bin/gopls` and enabled with an absolute `cmd`
+3. LSP servers are configured with Neovim 0.13's native `vim.lsp.enable` / `vim.lsp.config` in `plugins/lsp.lua` plus per-server files under `lsp/`. Most are installed by Mason, but **gopls is not Mason-managed**: it is `go install`ed to `~/go/bin/gopls` and enabled with an absolute `cmd`
 
 ### Key Plugins & Features
 
@@ -357,7 +357,7 @@ with `REX_TUNNEL_HOST` / `REX_TUNNEL_REMOTE_SOCK` at install time.
 ### Testing Changes
 ```bash
 # Neovim
-nvim --version  # Check version (requires 0.12+)
+nvim --version  # Check version (requires 0.13+)
 nvim -c "checkhealth"  # Check plugin health
 nvim -c "Lazy health"  # Check lazy.nvim health
 
