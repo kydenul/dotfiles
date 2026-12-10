@@ -26,6 +26,16 @@ return {
 
         -- Shell
         "shfmt",
+
+        -- LSP servers (configs in lsp/*.lua; gopls is installed via `go install`, not Mason)
+        "bash-language-server",
+        "clangd",
+        "lua-language-server",
+        "python-lsp-server",
+        "typescript-language-server",
+        "intelephense",
+        "marksman",
+        "cmake-language-server",
       },
     },
   },

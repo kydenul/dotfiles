@@ -82,7 +82,7 @@ nvim/
 │   │   ├── folding.lua       # Code folding configuration
 │   │   └── util.lua          # Utility functions
 │   ├── plugins/              # Plugin configurations (24 files)
-│   │   ├── lsp.lua          # LSP setup with mason and lspconfig
+│   │   ├── lsp.lua          # LSP setup (mason + native vim.lsp.enable)
 │   │   ├── blink-cmp.lua    # Autocompletion engine (Codeium AI via windsurf.vim)
 │   │   ├── nvim-treesitter.lua
 │   │   ├── gitsigns.lua     # Git integration
@@ -97,6 +97,7 @@ nvim/
     ├── bashls.lua
     ├── marksman.lua
     ├── intelephense.lua
+    ├── gopls.lua
     └── cmake.lua
 ```
 
@@ -119,7 +120,7 @@ nvim/
 - Session Management: `auto-session` (auto-saves workspace state)
 
 **Code Intelligence:**
-- LSP: `mason.nvim` + `nvim-lspconfig` with native `vim.lsp.enable` (TypeScript, C++, Python, Lua, Bash, etc.; Go via `~/go/bin/gopls`)
+- LSP: `mason.nvim` (installs servers) + native `vim.lsp.enable` / `lsp/*.lua` (no nvim-lspconfig) (TypeScript, C++, Python, Lua, Bash, etc.; Go via `~/go/bin/gopls`)
 - Completion: `blink-cmp` with LSP, snippets, path, and buffer sources; Codeium AI via `windsurf.vim`
 - Snippets: `LuaSnip` with custom snippets in `lua/snippets/`
 - Syntax: `nvim-treesitter` for advanced parsing

@@ -6,7 +6,6 @@ return {
   lazy = false,
   priority = 100,
   dependencies = {
-    "neovim/nvim-lspconfig",
     "WhoIsSethDaniel/mason-tool-installer.nvim",
 
     -- Todo comments
@@ -19,9 +18,6 @@ return {
 
     -- LSP Rename
     { "smjonas/inc-rename.nvim", opts = {} },
-
-    -- Mason-LSPConfig
-    "williamboman/mason-lspconfig.nvim",
   },
 
   opts = {
@@ -34,36 +30,14 @@ return {
 
   config = function(_, opts)
     require("mason").setup(opts)
-    require("mason-lspconfig").setup({
-      -- v2 removed `automatic_installation` (was silently ignored). Server enabling stays
-      -- fully manual via the explicit vim.lsp.enable() calls below; installation is still handled by ensure_installed.
-      automatic_enable = false,
-      ensure_installed = {
-        "bashls", -- Bash
-        "clangd", -- C/C++
-        -- gopls is intentionally NOT Mason-managed; single binary from
-        -- `go install golang.org/x/tools/gopls@latest` at ~/go/bin/gopls.
-        "lua_ls", -- lua_ls
-        "pylsp", -- Python
-        "ts_ls", -- Typescript
-        "intelephense", -- PHP
-        "marksman", -- Markdown
-        "cmake", -- CMake
-      },
-    })
-
-    -- gopls comes from ~/go/bin/gopls (managed by `go install`, not Mason) so
-    -- VSCode and Neovim run the same single version. Absolute path avoids $PATH
-    -- differences and mason/bin shadowing it (mason/bin comes first in $PATH).
-    -- Must be set here, not in lsp/gopls.lua: nvim-lspconfig's bundled copy sits
-    -- later in 'runtimepath' and wins over lsp/*.lua during config merging.
+    -- LSP server packages are installed via mason-tool-installer (see conform.lua ensure_installed).
+    -- Server configs live in lsp/*.lua; gopls is NOT Mason-managed (cmd in lsp/gopls.lua points at
+    -- ~/go/bin/gopls, installed by `go install golang.org/x/tools/gopls@latest`).
     -- Log is flooded with harmless "Cannot find request with id N whilst attempting to
     -- cancel" and clangd stderr (was 45MB). Re-enable when debugging: vim.lsp.log.set_level("WARN")
     vim.lsp.log.set_level("OFF")
 
     vim.lsp.enable("gopls")
-    vim.lsp.config("gopls", { cmd = { vim.fn.expand("~/go/bin/gopls") } })
-
     vim.lsp.enable("bashls")
     vim.lsp.enable("clangd")
     vim.lsp.enable("lua_ls")
@@ -79,7 +53,7 @@ return {
     vim.g.loaded_python3_provider = 0
     vim.g.loaded_ruby_provider = 0
 
-    -- nvim-lspconfig 内置配置声明了这些 filetype，但 Neovim 默认没有对应检测，checkhealth 会报 "Unknown filetype" 警告, 注册检测即可消除。
+    -- lsp/*.lua 里声明了这些 filetype，但 Neovim 默认没有对应检测，checkhealth 会报 "Unknown filetype" 警告, 注册检测即可消除。
     vim.filetype.add({ extension = { gotmpl = "gotmpl" }, pattern = { [".*%.mdx"] = "markdown.mdx" } })
     -- clangd 内置配置的 c.doxygen / cpp.doxygen 是 clangd 虚拟文档类型，无实际文件，直接覆盖为实际会打开的 filetype
     vim.lsp.config("clangd", { filetypes = { "c", "cpp", "objc", "objcpp", "cuda" } })
