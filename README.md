@@ -216,7 +216,7 @@ nvim/
 **UI Enhancements**:
 
 - Colorscheme: aura (kydenul/aura.nvim, transparent)
-- Statusline (lualine), notifications (noice.nvim)
+- Statusline (lualine), notifications (snacks.nvim), messages/cmdline (builtin ui2)
 - Key hints (which-key)
 - Markdown rendering (render-markdown.nvim)
 

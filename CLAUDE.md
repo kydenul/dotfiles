@@ -142,7 +142,7 @@ nvim/
 
 **UI Enhancements:**
 - Statusline: `lualine`
-- Notifications: `noice.nvim` (replaces default UI)
+- Messages & cmdline: Neovim builtin `ui2` (experimental, enabled in `custom/options.lua`; replaced noice.nvim); notifications via `snacks.nvim`
 
 **Editing:**
 - Surround: `nvim-surround` (add/delete/change surroundings)

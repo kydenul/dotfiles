@@ -5,7 +5,6 @@ return {
   event = "VeryLazy",
   dependencies = {
     "nvim-tree/nvim-web-devicons",
-    "folke/noice.nvim",
   },
 
   config = function()
@@ -48,8 +47,9 @@ return {
 
         lualine_x = {
           {
-            require("noice").api.status.mode.get,
-            cond = require("noice").api.status.mode.has,
+            -- showmode=false 后只保留宏录制提示
+            function() return "recording @" .. vim.fn.reg_recording() end,
+            cond = function() return vim.fn.reg_recording() ~= "" end,
             color = { fg = "#ff9e64" },
           },
           "encoding",

@@ -109,7 +109,7 @@ return {
         vim.keymap.set("n", "gD", function() Snacks.picker.lsp_declarations() end, bufopts("LSP: Goto Declaration"))
         vim.keymap.set("n", "gr", function() Snacks.picker.lsp_references() end, bufopts("LSP: Goto References"))
         vim.keymap.set("n", "gi", function() Snacks.picker.lsp_implementations() end, bufopts("LSP: Goto Implementation"))
-        vim.keymap.set("n", "gK", vim.lsp.buf.hover, bufopts("LSP: Hover"))
+        vim.keymap.set("n", "gK", function() vim.lsp.buf.hover({ border = "double" }) end, bufopts("LSP: Hover"))
         vim.keymap.set("n", "gI", function() Snacks.picker.lsp_incoming_calls() end, bufopts("LSP:Find incoming calls"))
         vim.keymap.set("n", "gO", function() Snacks.picker.lsp_outgoing_calls({tree = true}) end, bufopts("LSP: Find outgoing calls"))
 
@@ -118,7 +118,7 @@ return {
           if next(vim.diagnostic.get(0, { lnum = vim.fn.line(".") - 1 })) then
             vim.diagnostic.open_float()
           else
-            vim.lsp.buf.hover()
+            vim.lsp.buf.hover({ border = "double" })
           end
         end, bufopts("LSP: Diagnostic or Hover"))
 
