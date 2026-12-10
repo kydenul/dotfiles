@@ -26,8 +26,9 @@ return {
         conceal = true,
       },
     },
-    input = { enabled = false },
+    input = { enabled = true },
     picker = {
+      enabled = true,
       matcher = { frecency = true, cwd_bonus = true, history_bonus = true },
       win = {
         input = {
