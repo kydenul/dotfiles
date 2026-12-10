@@ -39,7 +39,6 @@ end
 
 -- Completion
 vim.opt.completeopt = { "menu", "menuone", "noselect" }
-vim.o.wildmenu = true
 vim.opt.mouse = "a" -- allow the mouse to be used in Nvim
 vim.opt.scrolloff = 5
 
@@ -70,35 +69,19 @@ require("vim._core.ui2").enable({}) -- 实验特性，替代 noice.nvim
 vim.opt.conceallevel = 2
 
 -- Searching
-vim.opt.incsearch = true -- search as characters are entered
-vim.opt.hlsearch = true -- do not highlight matches
 vim.opt.ignorecase = true -- ignore case in searches by default
 vim.opt.smartcase = true -- but make it case sensitive if an uppercase is entered
 
 -- word wrap
 vim.opt.wrap = true
 
--- Auto reload file
-vim.o.autoread = true
-
--- 切回 Neovim 时自动检测文件变化
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
-  command = "checktime",
-  desc = "Auto reload files changed outside of Neovim",
-})
-
 -- Not swapfile
-vim.o.backup = false
 vim.o.writebackup = false
 vim.o.swapfile = false
 
 -- Smaller updatetime for better responsiveness
 vim.o.updatetime = 250
 vim.o.timeoutlen = 300
-
--- Better performance
-vim.o.lazyredraw = false
-vim.o.regexpengine = 0 -- Use automatic regexp engine selection
 
 -- Highlight yanked text briefly for visual feedback
 vim.api.nvim_create_autocmd("TextYankPost", {
