@@ -130,22 +130,6 @@ return {
 
     -- NOTE: Diagnostics
     -- See `:help vim.diagnostic.*` for documentation on any of the below functions.
-    -- 0.12: goto_prev/goto_next deprecated (removal in 0.13); jump()'s `float` opt is deprecated in turn (removal in 0.14) — use `on_jump` instead.
-    local function diagnostic_jump(count)
-      vim.diagnostic.jump({
-        count = count,
-        on_jump = function()
-          vim.diagnostic.open_float()
-        end,
-      })
-    end
-    vim.keymap.set("n", "[d", function()
-      diagnostic_jump(-1)
-    end, { noremap = true, silent = true, desc = "[Diagnostics] Prev" })
-    vim.keymap.set("n", "]d", function()
-      diagnostic_jump(1)
-    end, { noremap = true, silent = true, desc = "[Diagnostics] Next" })
-
     local signs_handler = {
       text = {
         [vim.diagnostic.severity.ERROR] = "",
@@ -185,6 +169,12 @@ return {
       virtual_text = virtual_text_handler,
       virtual_lines = false,
       severity_sort = true,
+      -- ]d / [d 是原生默认键；跳转后弹出诊断浮窗
+      jump = {
+        on_jump = function()
+          vim.diagnostic.open_float()
+        end,
+      },
       float = {
         border = "double",
         source = "always",
