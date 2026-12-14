@@ -1,3 +1,8 @@
+-- sidekick-rex registers the "rex" backend only inside Rex, and sidekick validates
+-- cli.mux.backend during setup — passing "rex" elsewhere makes it reject the config.
+-- Same check as the plugin's own setup(), so the two can never disagree.
+local in_rex = (vim.env.REX_SESSION or vim.env.REX_BLOCK) ~= nil
+
 return {
   "folke/sidekick.nvim",
   dependencies = { "gonstoll/sidekick-rex.nvim" },
@@ -34,9 +39,12 @@ return {
     cli = {
       win = { layout = "right", split = { width = 0.55 } },
       -- Inside Rex, agents run in a Rex split beside nvim (survive nvim restarts); elsewhere
-      -- (kitty, ghostty, ...) keep using nvim's built-in terminal. The side follows
-      -- cli.win.layout; size is the agent pane's share of nvim's pane.
-      mux = { enabled = vim.env.REX_BLOCK ~= nil, backend = "rex", create = "split", split = { size = 0.55 } },
+      -- (kitty, ghostty, ...) keep using nvim's built-in terminal, exactly as before.
+      -- The side follows cli.win.layout; size is the agent pane's share of nvim's pane.
+      -- Outside Rex pass nothing but `enabled = false`: sidekick validates cli.mux.backend
+      -- on setup and only knows tmux / zellij, so "rex" there would be rejected.
+      mux = in_rex and { enabled = true, backend = "rex", create = "split", split = { size = 0.55 } }
+        or { enabled = false },
       tools = {
         ["TClaude"] = { cmd = { "tclaude" } },
         ["TCodex"] = { cmd = { "tcodex" } },
