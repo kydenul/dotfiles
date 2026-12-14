@@ -43,7 +43,7 @@ return {
       -- The side follows cli.win.layout; size is the agent pane's share of nvim's pane.
       -- Outside Rex pass nothing but `enabled = false`: sidekick validates cli.mux.backend
       -- on setup and only knows tmux / zellij, so "rex" there would be rejected.
-      mux = in_rex and { enabled = true, backend = "rex", create = "split", split = { size = 0.55 } }
+      mux = in_rex and { enabled = true, backend = "rex", create = "split", split = { size = 0.65 } }
         or { enabled = false },
       tools = {
         ["TClaude"] = { cmd = { "tclaude" } },
