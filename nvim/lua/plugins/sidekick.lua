@@ -1,5 +1,11 @@
 return {
   "folke/sidekick.nvim",
+  dependencies = { "gonstoll/sidekick-rex.nvim" },
+  -- sidekick-rex must register its backend before sidekick validates cli.mux.backend
+  config = function(_, opts)
+    require("sidekick-rex").setup()
+    require("sidekick").setup(opts)
+  end,
   init = function()
     -- An unfocused terminal window only follows output while its cursor is on the
     -- last line, but leaving it parks the cursor at the TUI's input box. So on
@@ -27,9 +33,14 @@ return {
     -- add any options here
     cli = {
       win = { layout = "right", split = { width = 0.55 } },
-      -- mux = { enabled = true, backend = "tmux", create = "terminal" }, -- "terminal"|"window"|"split"
-      mux = { enabled = false },
-      tools = { ["TClaude"] = { cmd = { "tclaude" } } },
+      -- Inside Rex, agents run in a Rex split beside nvim (survive nvim restarts); elsewhere
+      -- (kitty, ghostty, ...) keep using nvim's built-in terminal. The side follows
+      -- cli.win.layout; size is the agent pane's share of nvim's pane.
+      mux = { enabled = vim.env.REX_BLOCK ~= nil, backend = "rex", create = "split", split = { size = 0.55 } },
+      tools = {
+        ["TClaude"] = { cmd = { "tclaude" } },
+        ["TCodex"] = { cmd = { "tcodex" } },
+      },
       prompts = {
         release_tag = "Update the changelog following the project's conventions, then create a release tag. Use the changelog-conventions skill for the changelog and the git-workflow-and-versioning skill for the version bump and tagging. Do not push the tag until I confirm.",
         commit = "Commit the current changes. Use the git-commit skill for the message format (gitmoji + conventional commits) and the git-workflow-and-versioning skill to keep commits atomic.",
