@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# ============================================================================
+# rex-nvim-open — 在 Rex 里用 nvim 打开文件，并可注册为 .md 的默认打开方式
+#
+#     rex-nvim-open FILE...     每个文件在 Rex 里新开一个 tab 运行 nvim
+#     rex-nvim-open install     生成 ~/Applications/NvimRex.app 并设为
+#                               Markdown 的默认应用（需 Xcode CLT 的 swift）
+#
+# 双击 .md 时由 NvimRex.app（AppleScript applet，on open）调用 `FILE...` 形式。
+# applet 没有 Rex 终端注入的 PATH，所以 rex 用绝对路径兜底。
+# ============================================================================
+
+set -euo pipefail
+
+REX_FALLBACK="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+APP="$HOME/Applications/NvimRex.app"
+BUNDLE_ID="local.kyden.nvimrex"
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+die() { printf 'rex-nvim-open: %s\n' "$*" >&2; exit 1; }
+
+install_app() {
+    mkdir -p "$HOME/Applications"
+    rm -rf "$APP"
+    osacompile -o "$APP" -e "on open theFiles
+    repeat with f in theFiles
+        do shell script quoted form of \"$SELF\" & \" \" & quoted form of POSIX path of f
+    end repeat
+end open"
+    # 声明可打开 Markdown / 纯文本；LSUIElement 避免 Dock 图标闪烁
+    local plist="$APP/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$plist"
+    plutil -replace LSUIElement -bool true "$plist"
+    plutil -replace CFBundleDocumentTypes -json \
+        '[{"CFBundleTypeName":"Text","CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":["net.daringfireball.markdown","public.plain-text"]}]' "$plist"
+    codesign --force --deep --sign - "$APP" >/dev/null
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
+    swift - <<SWIFT
+import CoreServices
+import Foundation
+let t = "net.daringfireball.markdown" as NSString
+let r = LSSetDefaultRoleHandlerForContentType(t as CFString, LSRolesMask.all, "$BUNDLE_ID" as NSString as CFString)
+print(t, r == 0 ? "ok" : "failed \(r)")
+SWIFT
+}
+
+[ $# -ge 1 ] || die "usage: rex-nvim-open FILE... | install"
+
+if [ "$1" = install ]; then
+    install_app
+    exit 0
+fi
+
+REX=$(command -v rex || true)
+[ -n "$REX" ] || REX=$REX_FALLBACK
+[ -x "$REX" ] || die "找不到 rex CLI"
+
+for file in "$@"; do
+    [ -f "$file" ] || die "file not found: $file"
+    # 以 - 开头的文件名会被 nvim 当作参数
+    case $file in -*) file=./$file ;; esac
+    dir=$(cd "$(dirname "$file")" && pwd)
+    "$REX" window new "$(basename "$file")" -c "$dir" -- nvim "$file" >/dev/null
+done
+
+# 把 Rex 窗口带到前台（server 单独运行时无 app 也不报错）
+open -a Rex 2>/dev/null || true
