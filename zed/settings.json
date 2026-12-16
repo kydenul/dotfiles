@@ -69,7 +69,7 @@
   // 自动保存：默认关闭，配合 <leader>w 手动保存
   "autosave": "off",
 
-  // 自动重载磁盘上的修改（nvim: autoread + FocusGained checktime）
+  // 自动重载磁盘上的修改（nvim: autoread 默认开启，0.13 起由文件 watcher 实时检测）
   "auto_update": true,
 
   "show_edit_predictions": true,
