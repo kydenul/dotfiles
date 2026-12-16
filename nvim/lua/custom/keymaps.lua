@@ -29,11 +29,27 @@ vim.keymap.set("n", "<C-Down>", ":resize -3<CR>", opts)
 vim.keymap.set("n", "<C-Left>", ":vertical resize +3<CR>", opts)
 vim.keymap.set("n", "<C-Right>", ":vertical resize -3<CR>", opts)
 
--- Ctrl + hjkl 在窗口之间跳转
-vim.keymap.set("n", "<C-j>", "<C-w>j", opts)
-vim.keymap.set("n", "<C-k>", "<C-w>k", opts)
-vim.keymap.set("n", "<C-h>", "<C-w>h", opts)
-vim.keymap.set("n", "<C-l>", "<C-w>l", opts)
+-- Ctrl + hjkl 在 nvim 窗口之间跳转；到边界时交给 Rex 切 pane（配套 rex/init.lua）
+local rex_direction = { h = "left", j = "down", k = "up", l = "right" }
+
+local function navigate(key)
+  local win = vim.api.nvim_get_current_win()
+  vim.cmd.wincmd(key)
+  if vim.api.nvim_get_current_win() ~= win then
+    return
+  end
+  -- 只在 Rex 终端内接管边界；不在 Rex 内时保持原来的 <C-w> 语义
+  if vim.env.REX_BLOCK and vim.fn.executable("rex") == 1 then
+    -- REX_BLOCK 让 rex focus 知道从哪个 pane 出发；异步执行，不阻塞 nvim
+    vim.system({ "rex", "focus", rex_direction[key] })
+  end
+end
+
+for _, key in ipairs({ "h", "j", "k", "l" }) do
+  vim.keymap.set("n", "<C-" .. key .. ">", function()
+    navigate(key)
+  end, opts)
+end
 
 -- Save file
 vim.keymap.set("n", "<leader>w", ":w!<CR>", { noremap = true, silent = true, desc = "[File] Save" }) -- Save file
