@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Reproduce the Rime (Squirrel + rime-ice) setup from this dotfiles repo.
+#
+# What lives where:
+#   rime/config/        customized configs (versioned, copied over upstream files)
+#   rime/sync/          --sync output (gitignored: repo is public, snapshots
+#                       contain input history; set RIME_SYNC_DIR to a private
+#                       folder such as iCloud to share user dictionaries)
+#   cn_dicts/ etc.      upstream dictionaries (~45M), fetched at RIME_ICE_COMMIT
+#   build/              generated locally by Squirrel --reload, never versioned
+#
+# Usage:
+#   rime-install install [--force]  fetch dictionaries and apply configs
+#   rime-install sync               run Squirrel --sync (export/merge user dict)
+#   rime-install status             show what is installed vs. what is pinned
+#
+# On a new machine: clone dotfiles, run script/install.sh (calls install),
+# then point RIME_SYNC_DIR at your private snapshot folder and run sync to
+# import the user dictionary.
+
+set -euo pipefail
+
+# Upstream rime-ice revision the dictionaries in this setup were built from.
+# Bump this (and re-run install --force) when updating the dictionaries.
+RIME_ICE_COMMIT="a324536f15d62f0f46315c4ee93f58d01d294342"
+RIME_ICE_REPO="https://github.com/iDvel/rime-ice.git"
+
+DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_DIR="$DOTFILES/rime/config"
+SYNC_DIR="${RIME_SYNC_DIR:-$DOTFILES/rime/sync}"
+RIME_DIR="$HOME/Library/Rime"
+SQUIRREL="/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel"
+STAMP="$RIME_DIR/.rime-ice-commit"
+
+# Upstream files needed by the two enabled schemas (rime_ice, double_pinyin_flypy).
+# Upstream ships more schemas; keep the user dir as lean as the existing setup.
+UPSTREAM_DIRS=(cn_dicts en_dicts lua opencc)
+UPSTREAM_FILES=(
+  rime_ice.dict.yaml rime_ice.schema.yaml
+  melt_eng.dict.yaml melt_eng.schema.yaml
+  symbols_v.yaml symbols_caps_v.yaml
+  LICENSE
+)
+
+die() { echo "rime-install: $*" >&2; exit 1; }
+info() { echo "rime-install: $*"; }
+
+# bash 3.2 (system bash on macOS) has no local-scoped RETURN trap; use a global.
+WORK_DIR=""
+cleanup() { if [ -n "$WORK_DIR" ]; then rm -rf "$WORK_DIR"; fi; return 0; }
+trap cleanup EXIT
+
+check_env() {
+  [ "$(uname)" = "Darwin" ] || die "macOS only (Squirrel)"
+  [ -x "$SQUIRREL" ] || die "Squirrel not found at $SQUIRREL"
+  [ -d "$CONFIG_DIR" ] || die "missing $CONFIG_DIR"
+}
+
+# installation.yaml is per-machine (installation_id), so only sync_dir is written.
+set_sync_dir() {
+  local f="$RIME_DIR/installation.yaml"
+  [ -f "$f" ] || die "missing $f (launch Squirrel once to create it)"
+  if grep -q '^sync_dir:' "$f"; then
+    sed -i '' "s|^sync_dir:.*|sync_dir: \"$SYNC_DIR\"|" "$f"
+  else
+    printf 'sync_dir: "%s"\n' "$SYNC_DIR" >> "$f"
+  fi
+  info "sync_dir -> $SYNC_DIR"
+}
+
+apply_configs() {
+  local f
+  for f in "$CONFIG_DIR"/*; do
+    cp "$f" "$RIME_DIR/$(basename "$f")"
+  done
+  info "applied $(find "$CONFIG_DIR" -type f | wc -l | tr -d ' ') customized config files"
+}
+
+fetch_upstream() {
+  WORK_DIR="$(mktemp -d)"
+  local repo="$WORK_DIR/repo"
+  info "fetching rime-ice @ ${RIME_ICE_COMMIT:0:7}"
+  git init -q "$repo"
+  git -C "$repo" remote add origin "$RIME_ICE_REPO"
+  git -C "$repo" fetch -q --depth 1 origin "$RIME_ICE_COMMIT" \
+    || die "cannot fetch $RIME_ICE_COMMIT (commit gone from upstream?)"
+  git -C "$repo" checkout -q FETCH_HEAD
+
+  local d f
+  for d in "${UPSTREAM_DIRS[@]}"; do
+    mkdir -p "$RIME_DIR/$d"
+    cp -R "$repo/$d/." "$RIME_DIR/$d/"
+  done
+  for f in "${UPSTREAM_FILES[@]}"; do
+    cp "$repo/$f" "$RIME_DIR/$f"
+  done
+  rm -rf "$WORK_DIR"
+  WORK_DIR=""
+  printf '%s\n' "$RIME_ICE_COMMIT" > "$STAMP"
+  info "dictionaries and runtime files installed"
+}
+
+do_install() {
+  check_env
+  mkdir -p "$RIME_DIR" "$SYNC_DIR"
+  local force=0
+  [ "${1:-}" = "--force" ] && force=1
+  if [ "$force" -eq 0 ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$RIME_ICE_COMMIT" ]; then
+    info "dictionaries already at ${RIME_ICE_COMMIT:0:7}; use --force to refetch"
+  else
+    fetch_upstream
+  fi
+  apply_configs
+  set_sync_dir
+  "$SQUIRREL" --reload
+  info "done; run 'rime-install sync' to import/export the user dictionary"
+}
+
+do_sync() {
+  check_env
+  mkdir -p "$SYNC_DIR"
+  set_sync_dir
+  "$SQUIRREL" --sync
+  # Squirrel handles --sync asynchronously; wait for the snapshot to land.
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ -n "$(find "$SYNC_DIR" -name '*.userdb.txt' -print -quit)" ] && break
+    sleep 0.5
+  done
+  info "user dictionary snapshots:"
+  find "$SYNC_DIR" -name '*.userdb.txt' -print | sed 's/^/  /'
+  info "snapshots are gitignored; use a private folder (RIME_SYNC_DIR) to share them"
+}
+
+do_status() {
+  echo "pinned rime-ice: $RIME_ICE_COMMIT"
+  if [ -f "$STAMP" ]; then
+    echo "installed:       $(cat "$STAMP")"
+  else
+    echo "installed:       (no stamp, run install --force)"
+  fi
+  echo "sync_dir:        $(grep '^sync_dir:' "$RIME_DIR/installation.yaml" 2>/dev/null || echo '(unset)')"
+  echo "snapshots:       $(find "$SYNC_DIR" -name '*.userdb.txt' 2>/dev/null | wc -l | tr -d ' ')"
+  echo "config diffs:"
+  local f
+  for f in "$CONFIG_DIR"/*; do
+    if ! cmp -s "$f" "$RIME_DIR/$(basename "$f")"; then
+      echo "  DIFFERS: $(basename "$f")"
+    fi
+  done
+}
+
+case "${1:-install}" in
+  install) shift; do_install "$@" ;;
+  sync)    do_sync ;;
+  status)  do_status ;;
+  *)       die "usage: rime-install [install [--force]|sync|status]" ;;
+esac

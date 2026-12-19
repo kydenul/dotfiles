@@ -263,6 +263,15 @@ safe_link "$DOTFILES/.markdownlint.json" "$HOME/.markdownlint.json"
 # --- Claude Code / tclaude / Pi agent (skills, commands) ---
 link_agent_assets
 
+# --- Rime (Squirrel + rime-ice) ---
+# Configs live in dotfiles/rime/, dictionaries are fetched at a pinned commit.
+if [ -d "/Library/Input Methods/Squirrel.app" ] && [ -f "$DOTFILES/script/rime-install" ]; then
+    info "Setting up Rime..."
+    bash "$DOTFILES/script/rime-install" install
+else
+    info "Squirrel not installed; skipping Rime setup"
+fi
+
 # ── 5. Git Config ───────────────────────────────────────────────────────────
 section "5/6  Git Config"
 

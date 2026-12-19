@@ -34,3 +34,8 @@ CLAUDE.md
 # Backup files
 *.bak
 *.backup
+
+# Rime --sync dumps config backups AND the user dictionary here. The repo is
+# public, so snapshots (input history) must never be committed; point sync_dir
+# at a private folder (RIME_SYNC_DIR) to share them across machines.
+rime/sync/*
