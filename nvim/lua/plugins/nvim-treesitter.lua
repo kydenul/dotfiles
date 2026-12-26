@@ -28,33 +28,30 @@ return {
   init = function()
     local has_cli --- @type boolean|nil cached result
 
-    local highlight = function(bufnr, lang)
-      -------------------[ treesitter highlights ]-------------------------------
-      if not vim.treesitter.language.add(lang) then
-        return vim.notify(
-          string.format("Treesitter cannot load parser for language: %s", lang),
-          vim.log.levels.INFO,
-          { title = "Treesitter" }
-        )
-      end
-      vim.treesitter.start(bufnr)
-    end
-
     vim.api.nvim_create_autocmd("FileType", {
       callback = function(args)
-        local ft = vim.bo.filetype
         local buf = args.buf
-
-        if vim.bo.buftype ~= "" then
+        if vim.bo[buf].buftype ~= "" then
           return
-        end -- don't run further.
+        end
 
         local ok, treesitter = pcall(require, "nvim-treesitter")
         if not ok then
           return
         end
 
-        --------------------[ treesitter parsers ]-------------------------------
+        local lang = vim.treesitter.language.get_lang(vim.bo[buf].filetype)
+        if not lang then
+          return
+        end
+        if vim.treesitter.language.add(lang) then
+          vim.treesitter.start(buf, lang)
+          return
+        end
+        if not vim.list_contains(treesitter.get_available(), lang) then
+          return
+        end
+
         if has_cli == nil then
           has_cli = vim.fn.executable("tree-sitter") == 1
         end
@@ -68,17 +65,17 @@ return {
           return
         end
 
-        if not vim.treesitter.language.get_lang(ft) then
-          return
-        end
-
-        if vim.list_contains(treesitter.get_installed(), ft) then
-          highlight(buf, ft)
-        elseif vim.list_contains(treesitter.get_available(), ft) then
-          treesitter.install(ft):await(function()
-            highlight(buf, ft)
-          end)
-        end
+        treesitter.install(lang):await(function(err, installed)
+          if
+            not err
+            and installed
+            and vim.api.nvim_buf_is_loaded(buf)
+            and vim.treesitter.language.get_lang(vim.bo[buf].filetype) == lang
+            and vim.treesitter.language.add(lang)
+          then
+            vim.treesitter.start(buf, lang)
+          end
+        end)
       end,
     })
   end,

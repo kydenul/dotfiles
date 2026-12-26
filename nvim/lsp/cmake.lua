@@ -1,14 +1,19 @@
 ---@brief
 ---
---- https://github.com/regen100/cmake-language-server
+--- https://github.com/neocmakelsp/neocmakelsp
 ---
 --- CMake LSP Implementation
 
 return {
-  cmd = { "cmake-language-server" },
+  cmd = { "neocmakelsp", "stdio" },
   filetypes = { "cmake" },
-  root_markers = { "CMakePresets.json", "CTestConfig.cmake", ".git", "build", "cmake" },
-  init_options = {
-    buildDirectory = "build",
+  root_markers = {
+    ".neocmake.toml",
+    "CMakePresets.json",
+    "CTestConfig.cmake",
+    ".git",
+    "build",
+    "cmake",
+    "CMakeLists.txt",
   },
 }

@@ -86,7 +86,9 @@ return {
     -- Mason-nvim-dap setup
     require("mason-nvim-dap").setup({
       ensure_installed = { "codelldb" },
-      handlers = {},
+      handlers = {
+        python = function() end, -- nvim-dap-python registers the adapter and its launch configurations.
+      },
     })
 
     -- === 启动配置 (Launch Configurations) ===
@@ -96,8 +98,28 @@ return {
     -- Go
     require("dap-go").setup()
     -- Python
-    require("dap-python").setup("python3")
-    -- If using the above, then `python3 -m debugpy --version` must work in the shell
+    require("dap-python").setup("debugpy-adapter")
+    local python_adapter = dap.adapters.python
+    dap.adapters.python = function(callback, config)
+      python_adapter(function(adapter)
+        if config.request == "launch" then
+          local enrich_config = adapter.enrich_config
+          adapter.enrich_config = function(launch_config, on_config)
+            enrich_config(launch_config, function(resolved)
+              -- Fall back to the user's Python after nvim-dap-python searches for a project venv.
+              if not resolved.python and not resolved.pythonPath then
+                local executable = vim.fn.executable("python3") == 1 and "python3" or "python"
+                local path = vim.fn.exepath(executable)
+                resolved.python = path ~= "" and path or nil
+              end
+              on_config(resolved)
+            end)
+          end
+        end
+        callback(adapter)
+      end, config)
+    end
+    dap.adapters.debugpy = dap.adapters.python
     -- C, C++, Rust
     dap.configurations.cpp = {
       {

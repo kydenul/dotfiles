@@ -1,6 +1,8 @@
 -- Formatter & Linter
 -- Mason + Conform
 
+local js_formatters = { "eslint_d", "prettier" }
+
 return {
   -- Mason tool installer
   {
@@ -16,6 +18,7 @@ return {
         -- Python
         "isort",
         "black",
+        "debugpy",
 
         -- Lua
         "stylua",
@@ -35,7 +38,7 @@ return {
         "typescript-language-server",
         "intelephense",
         "marksman",
-        "cmake-language-server",
+        "neocmakelsp",
       },
     },
   },
@@ -84,8 +87,10 @@ return {
         go = { "golangci-lint" },
 
         -- Web languages => Prettier
-        javascript = { "eslint_d", "prettier" },
-        typescript = { "eslint_d", "prettier" },
+        javascript = js_formatters,
+        javascriptreact = js_formatters,
+        typescript = js_formatters,
+        typescriptreact = js_formatters,
         json = { "prettier" },
         jsonc = { "prettier" },
         yaml = { "prettier" },
