@@ -2,6 +2,36 @@
 
 > 本文件此前不存在，以下条目按各版本的 tag message 与 `git diff` 补记；v5.0 及更早版本的发布说明仍以各 tag 的 annotated message 为准。
 
+## v6.0（2026-12-26）
+
+> 补记：条目根据 `v5.2` 以来的提交和源码 diff 汇总。
+
+### 新增
+
+- **`script/rime-install`**：Rime 自定义配置纳入仓库，换机时可从固定的 rime-ice 提交 `a324536` 下载词库并重建。macOS 安装脚本检测到 Squirrel（鼠须管）时会执行安装，也可直接运行 `script/rime-install install`。首次安装前先启动 Squirrel 生成 `installation.yaml`，已有同名配置会被仓库版本覆盖。需要跨设备同步用户词典时，将 `RIME_SYNC_DIR` 指向私有目录，再运行 `script/rime-install sync`。详见 [安装脚本](script/rime-install)。
+
+### 修复
+
+- **`nvim/lsp/cmake.lua`**：自 v5.1 切换到原生 LSP 配置后，旧的 CMake 配置可能无法为 `CMakeLists.txt` 附加语言服务器。现在改用 Mason 安装的 `neocmakelsp`，并将 `CMakeLists.txt` 和 `.neocmake.toml` 纳入项目根目录识别。若 Mason 尚未安装新服务器，可运行 `:MasonInstall neocmakelsp`，再打开项目中的 `CMakeLists.txt` 检查 LSP 状态。详见 [LSP 配置](nvim/lsp/cmake.lua)。
+- **`nvim-treesitter` / `conform.nvim`**：自 v3.1 起，Tree-sitter 按文件类型查找解析器，导致 JSX 和 TSX 缺少语法高亮。现在 `.jsx` 使用 `javascript` 解析器，`.tsx` 使用 `tsx` 解析器，两个文件类型也接入 `eslint_d` 和 `prettier` 格式化流程。详见 [Tree-sitter 配置](nvim/lua/plugins/nvim-treesitter.lua)和 [Conform 配置](nvim/lua/plugins/conform.lua)。
+- **`nvim-dap-python`**：此前 Python 调试依赖 `PATH` 中的 `python3` 已安装 `debugpy`。现在由 Mason 提供 `debugpy-adapter`，待调试程序仍可使用显式指定的解释器或项目虚拟环境，并在两者都未设置时回退到 `PATH` 中的 Python。详见 [调试配置](nvim/lua/plugins/nvim-dap.lua)。
+- **`gopher.nvim`**：插件安装后可能缺少 `json2go`，健康检查会报告 ``json2go not found on PATH, required for `:GoJson` ``。现在由 lazy.nvim 加载插件后执行 `:GoInstallDepsSync`，安装 `:GoJson` 所需的工具。已有安装可运行 `:Lazy build gopher.nvim` 补齐。详见 [Gopher 配置](nvim/lua/plugins/gopher.lua)。
+
+### 变更（无 API 影响）
+
+- **`nvim/lazy-lock.json`**：更新 lazy.nvim、sidekick.nvim、snacks.nvim 和多款 Tree-sitter 插件的锁定版本。详见 [插件锁文件](nvim/lazy-lock.json)。
+
+### 测试
+
+- 发布前的 Neovim 检查确认 JSX 和 TSX 能加载对应解析器并识别格式化器，Mason 中可找到 `neocmakelsp`，Python 调试会话可启动，且 Gopher 健康检查可找到 `json2go`。
+- 本次发版检查覆盖安装脚本语法、变更的 Lua 文件能否解析、插件锁文件能否读取，以及 changelog 格式。Squirrel 从空环境重建和词典同步、Copilot 联网建议、Rex 实际按键和完整的交互式 Neovim 工作流本次未复跑。
+
+### ⚠️ 破坏性变更
+
+- ⚠️ **`windsurf.vim` → `copilot.lua`**：行内补全改用 GitHub Copilot，原 Windsurf 登录不能沿用。使用行内补全的用户升级后需运行 `:Copilot auth` 登录 GitHub，否则运行时不会收到建议。接受、切换及关闭建议的快捷键沿用原配置，Blink 补全菜单打开时会隐藏 Copilot 建议。使用 `codeium#*` 的自定义映射需改用 Copilot 对应的操作。详见 [Neovim 插件说明](CLAUDE.md#key-plugins--features)和 [补全配置](nvim/lua/plugins/blink-cmp.lua)。
+- ⚠️ **`:MarkdownPreview` / `<leader>mp` → `:RenderMarkdown toggle`**：移除浏览器预览插件及 `:MarkdownPreviewToggle`、`:MarkdownPreviewStop`。旧命令在运行时报错，`<leader>mp` 不再打开预览。可改用 `:RenderMarkdown toggle` 在缓冲区内渲染，并更新自定义映射或脚本。依赖浏览器窗口或 Rex `18080` 端口转发的用户，可继续使用 v5.2 或自行配置浏览器预览插件。详见 [Markdown 插件说明](CLAUDE.md#key-plugins--features)。
+- ⚠️ **`rex/init.lua`**：为避开快捷键冲突，复制模式入口由 `Shift+Cmd+C` 改为 `Ctrl+Shift+C`。沿用旧按键的用户或自动化需改用新组合键。更新配置后执行 `rex config reload`，新绑定即在运行时生效。详见 [Rex 配置](rex/init.lua)。
+
 ## v5.2（2026-12-16）
 
 > 补记：条目按 `v5.1..v5.2` 的源码 diff 补记，细节不在此复制，见对应配置文件与 `CLAUDE.md`。
