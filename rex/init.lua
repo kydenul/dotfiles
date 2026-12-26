@@ -5,6 +5,10 @@ rex.bind("cmd+z", "pane.zoom")                -- toggle_layout stack
 rex.bind("cmd+h", "client.tab.previous")      -- previous_tab
 rex.bind("cmd+l", "client.tab.next")          --  next_tab
 
+-- copy mode：默认 shift+cmd+c 与其他快捷键冲突，改用 ctrl+shift+c
+rex.unbind("shift+cmd+c")
+rex.bind("ctrl+shift+c", "pane.copy_mode.enter")
+
 -- Ctrl + hjkl 无缝切换 nvim 窗口与 Rex pane（配套 nvim/lua/custom/keymaps.lua）
 -- Rex 的键位先于终端收到按键：nvim pane 里返回 false 把键下传，其余 pane 直接切 pane
 local function is_nvim(ctx)
