@@ -11,19 +11,44 @@ return {
     "rafamadriz/friendly-snippets",
     { "L3MON4D3/LuaSnip", version = "v2.*" },
 
-    -- Codeium
     {
-      "Exafunction/windsurf.vim",
+      "zbirenbaum/copilot.lua",
+      version = false,
+      cmd = "Copilot",
       config = function()
-        vim.g.codeium_no_map_tab = 1
+        require("copilot").setup({
+          panel = { enabled = false },
+          filetypes = { markdown = true, yaml = true },
+          suggestion = {
+            auto_trigger = true,
+            trigger_on_accept = false,
+            keymap = {
+              accept = "<C-CR>",
+              next = "<C-;>",
+              prev = "<C-,>",
+              dismiss = "<C-x>",
+            },
+          },
+        })
 
-        --stylua: ignore start
-        vim.keymap.set("i", "<C-CR>", function() return vim.fn["codeium#Accept"]() end, { expr = true, silent = true })
-        vim.keymap.set("i", "<M-CR>", function() return vim.fn["codeium#Accept"]() end, { expr = true, silent = true })
-        vim.keymap.set("i", "<C-;>", function() return vim.fn["codeium#CycleCompletions"](1) end, { expr = true, silent = true })
-        vim.keymap.set("i", "<C-,>", function() return vim.fn["codeium#CycleCompletions"](-1) end, { expr = true, silent = true })
-        vim.keymap.set("i", "<C-x>", function() return vim.fn["codeium#Clear"]() end, { expr = true, silent = true })
-        -- stylua: ignore end
+        vim.keymap.set("i", "<M-CR>", "<C-CR>", { remap = true, desc = "Accept Copilot suggestion" })
+
+        local group = vim.api.nvim_create_augroup("CopilotBlinkCmp", { clear = true })
+        vim.api.nvim_create_autocmd("User", {
+          group = group,
+          pattern = "BlinkCmpMenuOpen",
+          callback = function()
+            require("copilot.suggestion").dismiss()
+            vim.b.copilot_suggestion_hidden = true
+          end,
+        })
+        vim.api.nvim_create_autocmd("User", {
+          group = group,
+          pattern = "BlinkCmpMenuClose",
+          callback = function()
+            vim.b.copilot_suggestion_hidden = false
+          end,
+        })
       end,
     },
   },
