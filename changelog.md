@@ -2,6 +2,40 @@
 
 > 本文件此前不存在，以下条目按各版本的 tag message 与 `git diff` 补记；v5.0 及更早版本的发布说明仍以各 tag 的 annotated message 为准。
 
+## v7.0（2026-12-29）
+
+### 新增
+
+- **`agents/vendor/mattpocock-skills`**：以 git submodule 接入 [mattpocock/skills](https://github.com/mattpocock/skills)（固定在 `558baad`，v1.3.2 之后的提交），`agents/skills/` 内用相对软链接逐个启用，Claude Code、tclaude 和 Pi 共用。此前这些 skill 靠手工复制，无法跟进上游。新增启用 `to-spec`、`pr`、`domain-modeling`、`codebase-design`、`improve-codebase-architecture`、`prototype`、`research`、`writing-for-agents`、`setup-matt-pocock-skills`。升级时运行 `git submodule update --remote agents/vendor/mattpocock-skills`，核对 diff 后提交新的 SHA。详见 [CLAUDE.md](CLAUDE.md) 的 Agent Skills 小节。
+- **`script/install-macos.sh` / `script/install-linux.sh`**：建立 agent 软链接前执行 `git submodule update --init`，失败时只告警；否则新机器上的 skill 软链接是断的。
+
+### 变更
+
+- **`agents/skills/using-agent-skills`**：路由图、生命周期和速查表改为新的 skill 名；「Define」阶段改走 `grill-with-docs`，计划阶段改走 `to-spec` / `to-tickets`。
+- **`nvim/lua/plugins/sidekick.lua`**：`review` 提示词改为让 agent 用 `code-review` 并以 `HEAD` 作为基准点，因为上游 `code-review` 必须先指定基准点。
+- **`agents/skills/*` 其余引用**：`ci-cd-and-automation`、`constraint-driven-development` 等 skill 及 `agents/references/` 中的旧 skill 名全部改为新名；`git-workflow-and-versioning` 删去指向旧 `code-review-and-quality` 拆分策略的一句，`constraint-driven-development` 的「五个维度」改成 Standards 与 Spec 两条轴。
+
+### 修复
+
+- **`script/lib/tclaude-proxy/tcodex.py`**：provider 配置含 `http_headers` 等嵌套表时，非贪婪正则在第一个 `}` 处截断，导致 TOML 解析失败，TCodex 网关配置无法读取。现在改为感知字符串的花括号配对提取，并补充嵌套表用例。详见 [tclaude-proxy 文档](docs/tclaude-proxy.md)。
+
+### 测试
+
+- `python3 -m unittest proxy_test`（`script/lib/tclaude-proxy`）28 个用例全部通过；两个安装脚本 `bash -n` 通过；`agents/skills/` 下 47 项软链接均能解析到 `SKILL.md`，且经 `~/.claude/skills` 访问可用。
+- 未经真实环境验证：没有重启 Claude Code、tclaude 或 Pi 确认新 skill 出现在列表中；上游 skill 依赖的 `/setup-matt-pocock-skills` 未在任何仓库实际运行；全新 clone 后的 `git submodule update --init` 路径未复跑；`nvim/lua/plugins/sidekick.lua` 的 `review` 提示词未实际触发。
+
+### ⚠️ 破坏性变更
+
+- ⚠️ **本地 skill → mattpocock/skills**：以下 6 个本地 skill 已删除，调用旧名会找不到 skill：
+  - `test-driven-development` → `tdd`
+  - `debugging-and-error-recovery` → `diagnosing-bugs`
+  - `brainstorming` → `grill-with-docs`（非代码场景用 `grill-me`，另有 `grilling`）
+  - `planning-and-task-breakdown` → `to-tickets`（过大的工作用 `wayfinder`）
+  - `incremental-implementation` → `implement`（整份 spec 用 `implement-spec`）
+  - `code-review-and-quality` → `code-review`
+
+  行为差异：`tdd` 须先与用户确认测试缝隙（seam）才写测试；`grill-me`、`implement` 等为仅手动调用，不再像 `brainstorming` 那样自动触发；`code-review` 按 Standards 与 Spec 两条轴并行审查；`to-tickets`、`code-review`、`to-spec` 等要求每个仓库先运行一次 `/setup-matt-pocock-skills`，未配置时会提示用户去运行。这些是运行时的 skill 加载与行为变化，不会造成编译期或启动时报错。迁移：自定义提示词、命令或脚本中引用旧名的，改用上表新名；新 clone 需 `git clone --recurse-submodules`，或 clone 后运行 `git submodule update --init`。
+
 ## v6.0（2026-12-26）
 
 > 补记：条目根据 `v5.2` 以来的提交和源码 diff 汇总。
