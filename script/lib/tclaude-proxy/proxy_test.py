@@ -41,6 +41,13 @@ class TCodexTests(unittest.TestCase):
             self.assertEqual(state["token"], "private-token")
             self.assertIsNone(self.proxy.discover(99))
 
+    def test_discovers_provider_with_nested_tables(self):
+        processes = '12 10 codex -c model_providers.tencent={ name = "TCodex", base_url = "http://127.0.0.1:4000", experimental_bearer_token = "private-token", http_headers = { "x-openai-actor-authorization" = "tcodex" } } -c model_provider="tencent"'
+        with patch.object(self.proxy, "process_table", return_value=processes):
+            state = self.proxy.discover(10)
+            self.assertEqual(state["url"], "http://127.0.0.1:4000")
+            self.assertEqual(state["token"], "private-token")
+
     def test_rejects_remote_gateway(self):
         processes = '12 10 codex -c model_providers.tencent={ base_url = "https://remote.example", experimental_bearer_token = "secret" }'
         with patch.object(self.proxy, "process_table", return_value=processes):

@@ -6,7 +6,6 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import signal
@@ -30,6 +29,38 @@ def process_table():
     return subprocess.check_output(["ps", "-axo", "pid=,ppid=,args="], text=True)
 
 
+def provider_config(command):
+    marker = "model_providers.tencent="
+    start = command.find(marker)
+    if start < 0:
+        return None
+    start += len(marker)
+    if not command.startswith("{", start):
+        raise ValueError("cannot parse TCodex gateway configuration")
+    # The provider table can contain nested tables (e.g. http_headers), so
+    # match braces with string awareness instead of a non-greedy regex.
+    depth = 0
+    quote = None
+    index = start
+    while index < len(command):
+        char = command[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return command[start:index + 1]
+        index += 1
+    raise ValueError("cannot parse TCodex gateway configuration")
+
+
 def discover(root_pid):
     processes = {}
     for line in process_table().splitlines():
@@ -46,11 +77,11 @@ def discover(root_pid):
         command = processes.get(pid, (0, ""))[1]
         if not command or Path(command.split()[0]).name != "codex":
             continue
-        match = re.search(r"model_providers\.tencent=(\{.*?\})", command)
-        if not match:
+        config = provider_config(command)
+        if config is None:
             continue
         try:
-            provider = tomllib.loads("provider=" + match.group(1))["provider"]
+            provider = tomllib.loads("provider=" + config)["provider"]
         except ValueError:
             raise ValueError("cannot parse TCodex gateway configuration") from None
         url = provider.get("base_url", "")
