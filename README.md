@@ -258,13 +258,13 @@ This repository includes custom configurations for [Claude Code](https://claude.
 
 - `commit` - Structured git commit workflow with conventional commit format and emoji
 
-### Skills (23)
+### Skills
 
 Shared across Claude Code, tclaude, and Pi from `agents/skills/`. Highlights:
 
 - `drawio` - Generate draw.io diagrams from descriptions
 - `tencent-ppt` - Generate web-based presentation slides following the Tencent PPT template design system
-- `api-and-interface-design`, `code-review-and-quality`, `test-driven-development`, `spec-driven-development`, etc. - engineering workflow skills
+- `api-and-interface-design`, `code-simplification`, etc. - engineering workflow skills
 
 ### Setup
 

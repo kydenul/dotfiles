@@ -261,6 +261,10 @@ fi
 safe_link "$DOTFILES/.markdownlint.json" "$HOME/.markdownlint.json"
 
 # --- Claude Code / tclaude / Pi agent (skills, commands, mcp) ---
+# agents/skills/* symlinks point into the mattpocock-skills submodule
+git -C "$DOTFILES" submodule update --init --recursive agents/vendor/mattpocock-skills \
+    || warn "Could not init agents/vendor/mattpocock-skills; its skill symlinks stay broken"
+
 if [ -d "$DOTFILES/agents/skills" ] || [ -d "$DOTFILES/agents/commands" ]; then
     safe_link "$DOTFILES/agents/skills" "$HOME/.claude/skills"
     safe_link "$DOTFILES/agents/commands" "$HOME/.claude/commands"

@@ -16,19 +16,19 @@ When a task arrives, identify the development phase and apply the corresponding 
 ```
 Task arrives
     │
-    ├── New project/feature/change? ──→ brainstorming
+    ├── New project/feature/change? ──→ grill-with-docs (grill-me outside code)
     ├── No quality bar written down? ──→ constraint-driven-development
-    ├── Have a spec, need tasks? ──────→ planning-and-task-breakdown
-    ├── Implementing code? ────────────→ incremental-implementation
+    ├── Have a spec, need tasks? ──────→ to-tickets (wayfinder if too big for one session)
+    ├── Implementing code? ────────────→ implement (implement-spec for a whole spec)
     │   ├── UI work? ─────────────────→ frontend-ui-engineering
     │   ├── API work? ────────────────→ api-and-interface-design
     │   ├── Need better context? ─────→ context-engineering
     │   ├── Need doc-verified code? ───→ source-driven-development
     │   └── Stakes high / unfamiliar code? ──→ doubt-driven-development
-    ├── Writing/running tests? ────────→ test-driven-development
+    ├── Writing/running tests? ────────→ tdd
     │   └── Browser-based? ───────────→ browser-testing-with-devtools
-    ├── Something broke? ──────────────→ debugging-and-error-recovery
-    ├── Reviewing code? ───────────────→ code-review-and-quality
+    ├── Something broke? ──────────────→ diagnosing-bugs
+    ├── Reviewing code? ───────────────→ code-review
     │   ├── Too complex? ─────────────→ code-simplification
     │   ├── Security concerns? ───────→ security-and-hardening
     │   └── Performance concerns? ────→ performance-optimization
@@ -132,24 +132,24 @@ These are the subtle errors that look like productivity but create problems:
 
 2. **Skills are workflows, not suggestions.** Follow the steps in order. Don't skip verification steps.
 
-3. **Multiple skills can apply.** A feature implementation might involve `brainstorming` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `code-simplification` → `shipping-and-launch` in sequence.
+3. **Multiple skills can apply.** A feature implementation might involve `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `tdd` → `code-review` → `code-simplification` → `shipping-and-launch` in sequence.
 
-4. **When in doubt, start with a design.** If the task is non-trivial and there's no agreed design or spec, begin with `brainstorming`.
+4. **When in doubt, start with a design.** If the task is non-trivial and there's no agreed design or spec, begin with `grill-with-docs`.
 
 ## Lifecycle Sequence
 
 For a complete feature, the typical skill sequence is:
 
 ```
-1.  brainstorming               → Find out what they want, pick an approach, approve a design
-2.  planning-and-task-breakdown → Break into verifiable chunks
+1.  grill-with-docs             → Get interviewed until every branch of the design is resolved
+2.  to-spec → to-tickets       → Write the spec, break into tracer-bullet tickets
 3.  context-engineering         → Load the right context
 4.  source-driven-development   → Verify against official docs
-5.  incremental-implementation  → Build slice by slice
+5.  implement                   → Build slice by slice
 6.  observability-and-instrumentation → Instrument as you build (runs parallel with 5-7, not after)
 7.  doubt-driven-development    → Cross-examine non-trivial decisions in-flight
-8.  test-driven-development     → Prove each slice works
-9.  code-review-and-quality     → Review before merge
+8.  tdd                         → Prove each slice works
+9.  code-review                 → Review before merge
 10. code-simplification         → Reduce unnecessary complexity while preserving behavior
 11. git-workflow-and-versioning → Clean commit history
 12. documentation-and-adrs      → Document decisions
@@ -157,24 +157,24 @@ For a complete feature, the typical skill sequence is:
 14. shipping-and-launch         → Deploy safely
 ```
 
-Not every task needs every skill. A bug fix might only need: `debugging-and-error-recovery` → `test-driven-development` → `code-review-and-quality`.
+Not every task needs every skill. A bug fix might only need: `diagnosing-bugs` → `tdd` → `code-review`.
 
 ## Quick Reference
 
 | Phase | Skill | One-Line Summary |
 |-------|-------|-----------------|
-| Define | brainstorming | What they want and why, approaches, an approved design doc before any code |
-| Plan | planning-and-task-breakdown | Decompose into small, verifiable tasks |
-| Build | incremental-implementation | Thin vertical slices, test each before expanding |
+| Define | grill-with-docs | Grilling session that also sharpens the glossary and ADRs |
+| Plan | to-spec / to-tickets | Spec from the conversation, then tracer-bullet tickets |
+| Build | implement | Thin vertical slices, test each before expanding |
 | Build | source-driven-development | Verify against official docs before implementing |
 | Build | doubt-driven-development | Adversarial fresh-context review of every non-trivial decision |
 | Build | context-engineering | Right context at the right time |
 | Build | frontend-ui-engineering | Production-quality UI with accessibility |
 | Build | api-and-interface-design | Stable interfaces with clear contracts |
-| Verify | test-driven-development | Failing test first, then make it pass |
+| Verify | tdd | Failing test first, then make it pass |
 | Verify | browser-testing-with-devtools | Chrome DevTools MCP for runtime verification |
-| Verify | debugging-and-error-recovery | Reproduce → localize → fix → guard |
-| Review | code-review-and-quality | Five-axis review with quality gates |
+| Verify | diagnosing-bugs | Reproduce → localize → fix → guard |
+| Review | code-review | Standards and Spec review in parallel sub-agents |
 | Review | code-simplification | Preserve behavior while reducing unnecessary complexity |
 | Review | security-and-hardening | OWASP prevention, input validation, least privilege |
 | Review | performance-optimization | Measure first, optimize only what matters |

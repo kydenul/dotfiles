@@ -199,6 +199,10 @@ fi
 # ── 4. Symlinks ─────────────────────────────────────────────────────────────
 section "4/6  Creating Symlinks"
 
+# agents/skills/* symlinks point into the mattpocock-skills submodule
+git -C "$DOTFILES" submodule update --init --recursive agents/vendor/mattpocock-skills \
+    || warn "Could not init agents/vendor/mattpocock-skills; its skill symlinks stay broken"
+
 link_agent_assets() {
     # Shared by all agent CLIs: skills + slash commands
     if [ -d "$DOTFILES/agents/skills" ] || [ -d "$DOTFILES/agents/commands" ]; then
