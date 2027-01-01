@@ -29,7 +29,6 @@ def show_logs():
     groups = [
         ("agent logs", [root / "logs/agent/agent.log", root / "logs/agent/agent.err.log"]),
         ("tclaude daemon logs (today)", sorted(daemon_dir.glob("*.log"))),
-        ("tcodex gateway logs", [root / "tcli/tcodex-proxy/gateway.log"]),
     ]
     for title, paths in groups:
         print(f"\n━━━ {title} ━━━\n")

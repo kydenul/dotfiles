@@ -1,7 +1,6 @@
-# 复用 tclaude / tcodex 网关给原生 Claude Code 与 pi
+# 复用 tclaude 网关给原生 Claude Code 与 pi
 
-把 `tclaude` 的本地网关代理出来，供原生 `claude` / `pi` / cc-switch 使用；
-安装了 `tcodex` 时，同一套脚本也维护它的本地网关，Pi 可选择两个 provider。
+把 `tclaude` 的本地网关代理出来，供原生 `claude` / `pi` / cc-switch 使用。
 
 > ⚠️ **先读这个**：本方案把公司内部 AI 额度（`copilot.tencent.com`，iOA SSO 鉴权、按 credits 计费）
 > 转给通用客户端使用。`product.json` 里 `telemetry.report.standard.enabled: true`，用量是上报的。
@@ -122,10 +121,8 @@ provision，现已可用）。0.1.9、0.1.10 的清单与 0.1.8 完全一致；*
 ```
 
 网关侧只挂了名字没配服务（加 `anthropic-beta: context-1m-2025-08-07`
-或伪装 `claude-cli` UA 都无效）。属网关侧问题，等其修复即可，
-本脚本把这两个 id 列在 `PI_EXCLUDE_MODELS` 里，不写进 pi 的模型清单（否则就是选了
-必 400 的死条目）；上游 provision 好之后把它们从该列表删掉即可
-（opus-5 就是这样从"挂名"变成可用的）。
+或伪装 `claude-cli` UA 都无效）。属网关侧问题，等其修复即可；本地脚本不做
+过滤——上游 `/v1/models` 列什么，pi 的模型清单就同步什么，不维护手写例外表。
 
 **但挂掉的只有 `[1m]` 这个变体，5.5 本身是通的。** daemon 把客户端的 `[1m]`
 翻译成上游的 `-1m` 后缀，而 `claude-sonnet-5.5-1m` / `claude-opus-5.5-1m` 这两项
@@ -156,8 +153,8 @@ ANTHROPIC_MODEL=claude-sonnet-5-5 claude -p "..."   # → NATIVE_SONNET55_OK
 ANTHROPIC_MODEL=claude-opus-5-5   claude -p "..."   # → NATIVE_OPUS55_OK
 ```
 
-因此本脚本给 pi 写的模型清单里，5.5 只有不带后缀的 `claude-sonnet-5-5` /
-`claude-opus-5-5`（1M，见 `PI_EXTRA_MODELS`），`[1m]` 变体由 `PI_EXCLUDE_MODELS` 排除。
+因此脚本同步 pi 模型清单时直接用网关 `/v1/models` 的原样 id，`[1m]` 后缀保留
+（其 contextWindow 在 `PI_MODEL_META` 规则下按 1M 处理）。
 
 另外 thinking 签名会随版本变：2026-10-19（0.1.9）`claude-glm-5.2` 回过**空 `signature`**，
 当时在 `PI_MODEL_META` 里给它单独加了一行 `allowEmptySignature=true`；2026-10-30（0.1.10，
@@ -316,8 +313,8 @@ tclaude-proxy sync-ccswitch pi --apply   # 写入 ~/.pi/agent/models.json
 
 **`"x-api-key": ""` 不是笔误，是本次接入唯一的真坑，详见 §4.3。**
 
-脚本 upsert `providers.tclaude`，安装了 `tcodex` 时还会同步 `providers.tcodex`，pi 已有的其它 provider
-（openrouter / deepseek 等）原样保留；若该 key 已被指向某个第三方地址，则跳过不动。
+脚本 upsert `providers.tclaude`，pi 已有的其它 provider（openrouter / deepseek 等）
+原样保留；若该 key 已被指向某个第三方地址，则跳过不动。
 
 启动默认模型（`defaultProvider` / `defaultModel` 在 `~/.pi/agent/settings.json`）
 **脚本不碰**——那个文件 cc-switch 也在管。自己选：
@@ -330,46 +327,18 @@ pi          # 进 TUI → /model → 选 tclaude/... → Ctrl+S 存为默认
 
 ```bash
 pi --provider tclaude --model 'claude-sonnet-5[1m]'
-pi --provider tcodex --model gpt-6.1-sol
 ```
 
 方括号 `[1m]` 不会被当成 glob 吃掉，实测可直接选中。
 
-最后打开 CC Switch → Pi 页，确认 `tclaude` / `tcodex` provider 已被导入
+最后打开 CC Switch → Pi 页，确认 `tclaude` provider 已被导入
 （cc-switch 是**打开该页时**才读 models.json，不是后台常驻同步）。
 
-### 4.2.1 tcodex 的进程网关
+### 4.2.1 Pi 模型清单刷新与回归测试
 
-tcodex 0.1.7 的 HTTP 网关跟随进程退出，每次启动随机分配端口和本地 bearer token。
-脚本启动独立的 `tcodex app-server --listen unix://...`，用私有 Unix socket
-保持进程存活，不依赖正在使用的交互式 tcodex 终端。现有 launchd agent 每 5 分钟
-运行的 `tclaude-proxy ensure` 同时检查两个网关。
-
-`script/lib/tclaude-proxy/tcodex.py` 管理这个进程，运行状态位于
-`~/.tclaude/tcli/tcodex-proxy/`：目录权限 0700，含临时令牌的 `metadata.json`
-权限 0600，`gateway.log` 记录启动错误。它只从自己启动的进程子树读取网关参数，
-不会读取上游 SSO 凭证。Pi 的 `apiKey` 使用请求时执行的命令读取本地令牌，
-`models.json` 只保存命令，不保存令牌。
-
-Pi 使用 `openai-responses`，`baseUrl` 是网关根地址；请求路径为 `/responses`，
-加 `/v1` 会返回 400。网关要求 `session_id` 和每次请求独立的
-`X-Conversation-Request-ID`。模型列表从鉴权后的 `/v1/models` 读取，使用其
-`context_window`、`input_modalities` 和 `supported_reasoning_levels`，不从模型名称猜限制。
-目录未提供最大输出长度时，Pi 使用保守的 16384。
-
-```bash
-tclaude-proxy ensure tcodex             # 启动或检查 tcodex 网关
-tclaude-proxy status                    # 两个网关
-tclaude-proxy status tcodex             # 只检查 tcodex
-tclaude-proxy url tcodex                # 当前 tcodex 根地址
-tclaude-proxy sync-ccswitch pi --apply   # 同步两个 provider，原文件备份为 models.json.bak
-```
-
-后台网关重启会刷新已配置 tcodex provider 的端口；正在运行的 Pi 打开 `/model`
-重读 `models.json`。tclaude 和 tcodex 一样，`ensure` 每次都会用网关上最新的
-`/v1/models` 刷新**已存在**的 provider（launchd 每 5 分钟一次），所以上游增删模型
-会自动跟进，只在确有变化时改写并打印；首次创建 provider 仍需 `--apply`。
-初次预览前先执行 `ensure tcodex`；预览不启动进程或写配置。
+`ensure` 每次都会用网关上最新的 `/v1/models` 刷新**已存在**的 `tclaude` provider
+（launchd 每 5 分钟一次），所以上游增删模型会自动跟进；只在确有变化时改写并打印，
+首次创建 provider 仍需 `--apply`。预览只读，不启动进程也不写配置。
 离线回归测试：`python3 -B script/lib/tclaude-proxy/proxy_test.py`。
 
 ### 4.3 坑：pi 的 `x-api-key` 会被网关拒掉
@@ -436,13 +405,9 @@ export PATH="$HOME/.dotfiles/script:$PATH"
 | --- | --- |
 | `cli.sh` | 命令分发、共享输出和网关选择 |
 | `tclaude.sh` | tclaude daemon 体检、Claude / Pi 配置同步 |
-| `tcodex.py` | tcodex 进程网关、模型目录、Pi 动态凭据 |
 | `agent.sh` | launchd 安装、状态和卸载 |
-| `logs.py` | 两个网关及守护日志，输出前隐藏凭据 |
+| `logs.py` | 守护与网关日志，输出前隐藏凭据 |
 | `proxy_test.py` | 离线回归测试 |
-
-搬迁 `tcodex.py` 后，已有 Pi 配置中的动态命令也需要刷新；运行一次
-`tclaude-proxy sync-ccswitch pi --apply`，再用 `doctor` 检查。
 
 ### 前置：确认 daemon 活着
 
@@ -502,7 +467,7 @@ tclaude-proxy sync-ccswitch pi --apply
 tclaude-proxy doctor
 ```
 
-安装 tcodex 时共八项检查。第 6 / 7 项分别检查 `~/.claude/settings.json` 与
+体检共七项。第 6 / 7 项分别检查 `~/.claude/settings.json` 与
 `~/.pi/agent/models.json` 是否真的指向了当前端口
 ——这是确认写入成功的最快方式。
 
@@ -510,7 +475,7 @@ tclaude-proxy doctor
 
 ```bash
 claude                    # 正常用，走内部网关
-pi                        # /model 可选 tclaude 或 tcodex
+pi                        # /model 选 tclaude/...
 tclaude-proxy status      # 出问题先看这个
 tclaude-proxy doctor      # 完整体检
 tclaude-proxy logs        # 最近 30 行守护及网关日志，隐藏凭据
@@ -578,11 +543,6 @@ daemon 挂掉后无人重启 → 这正是 `tclaude-proxy-agent.sh` 存在的理
 **④ `X-Claude-Code-Session-Id` 必需。** 原生 claude 自带；但自己写 curl / SDK 调用时必须补上，
 否则一律 `{"error":{"message":"Failed to reach upstream gateway","type":"upstream_error"}}`
 ——这个错误信息**具有误导性**，真实原因只在 `~/.tclaude/logs/<date>/*.log` 里。
-
-**⑤ tcodex 使用自己的网关。** Pi 的 `tcodex` provider 通过 OpenAI Responses 协议
-连接独立后台进程，`tclaude` provider 通过 Anthropic 协议连接原 daemon。
-两个入口由同一套脚本维护，见 §4.2.1；tcodex 登录失效时运行 `tcodex login`，
-再运行 `tclaude-proxy ensure tcodex`。
 
 **⑥ 重启 daemon 会中断正在运行的会话。** 包括通过该 daemon 运行的 Claude Code 自身。
 `restart` 前先确认没有活跃会话。

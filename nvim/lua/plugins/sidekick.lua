@@ -47,7 +47,6 @@ return {
         or { enabled = false },
       tools = {
         ["TClaude"] = { cmd = { "tclaude" } },
-        ["TCodex"] = { cmd = { "tcodex" } },
       },
       prompts = {
         release_tag = "Update the changelog following the project's conventions, then create a release tag. Use the changelog-conventions skill for the changelog and the git-workflow-and-versioning skill for the version bump and tagging. Do not push the tag until I confirm.",

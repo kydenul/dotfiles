@@ -259,17 +259,16 @@ Native Kitty tabs/windows (`kitty/kitty.conf`):
 `tclaude` CLI, so native `claude`, `pi` (pi-coding-agent), and cc-switch can use
 the internal `copilot.tencent.com` endpoint. Auth happens inside the tclaude
 daemon; the client only needs `ANTHROPIC_AUTH_TOKEN=placeholder`.
-When tcodex is installed, these commands also maintain an independent tcodex
-gateway and export its live catalog to Pi. See `docs/tclaude-proxy.md` §4.2.1;
-implementation and regression tests are in `script/lib/tclaude-proxy/`
-(`tclaude.sh`, `tcodex.py`, `cli.sh`, `agent.sh`, `logs.py`, `proxy_test.py`).
+Implementation and regression tests are in `script/lib/tclaude-proxy/`
+(`tclaude.sh`, `cli.sh`, `agent.sh`, `logs.py`, `proxy_test.py`);
+see `docs/tclaude-proxy.md`.
 
 - `script/tclaude-proxy` — CLI entry: `start` / `ensure`, `agent`, `logs`,
   `status`, `port`, `url`, `env`, `doctor`, `sync-ccswitch [claude|pi] [--apply]` (no app arg = both; dry-run
   unless `--apply`)
 - `tclaude-proxy agent install` — installs a launchd agent
   (`com.kyden.tclaude-proxy`) that runs `tclaude-proxy ensure` every 5 min to
-  keep both installed gateways alive and refresh Pi's existing provider model
+  keep the gateway alive and refresh Pi's existing provider model
   lists from the live `/v1/models`; `script/tclaude-proxy-agent.sh` is a compatibility entry
 - `.zshrc` already adds `~/.dotfiles/script` to `$PATH`
 
@@ -292,11 +291,11 @@ Key facts:
   running. Port drift is the usual reason to run it.
 - A 401 upstream forces a logout (`tclaude login` to recover) — the launchd agent
   can't fix that; `doctor` distinguishes it from a crashed daemon.
-- `sync-ccswitch pi` skips the two `[1m]` ids that upstream rejects with a 400
-  (`claude-sonnet-5-5[1m]`, `claude-opus-5-5[1m]`, listed in `PI_EXCLUDE_MODELS`);
-  the bare `claude-sonnet-5-5` / `claude-opus-5-5` ids (from `PI_EXTRA_MODELS`) are
-  the working 1M variants. Only `claude-hy4*` (incl. `claude-hy4flash`), `claude-kimi-k3` and
-  `claude-echo` need `allowEmptySignature=true`; glm/deepseek/claude models sign
+- pi's model list is a direct mirror of the gateway's `/v1/models` (no local
+  exclude/extra tables; `ensure` refreshes an existing provider every 5 min).
+  `PI_MODEL_META` maps id prefixes to contextWindow / maxTokens / vision /
+  allowEmptySignature; `[1m]` ids get a 1M window. Only `claude-hy4*`, `claude-kimi-*`
+  and `claude-echo` need `allowEmptySignature=true`; glm/deepseek/claude models sign
   normally. tclaude 0.1.11 removed `claude-haiku-4-5`, `claude-glm-5.2` and
   `claude-hy3` upstream (400 `11102`), so the haiku tier is now `claude-haiku-5-5`.
 - When probing the gateway by hand, send only `Authorization` + `X-Claude-Code-Session-Id`.

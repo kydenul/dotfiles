@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared CLI dispatch for the tclaude and tcodex gateways.
+# Shared CLI dispatch for the tclaude gateway.
 
 # ── Colors & helpers ────────────────────────────────────────────────────────
 RED='\033[0;31m'
@@ -29,31 +29,16 @@ need() {
     }
 }
 
-TCODEX_HELPER="$PROXY_LIB_DIR/tcodex.py"
-tcodex_proxy() { python3 "$TCODEX_HELPER" "$@"; }
-
 # shellcheck source=tclaude.sh
 source "$PROXY_LIB_DIR/tclaude.sh"
 # shellcheck source=agent.sh
 source "$PROXY_LIB_DIR/agent.sh"
 
-# Keep the original tclaude commands usable explicitly; launchd's default
-# ensure now maintains both installed gateways, with independent failures.
 cmd_gateways() {
-    local command="$1" target="${2:-all}" rc=0
+    local command="$1" target="${2:-all}"
     case "$target" in
-    tclaude) "cmd_$command" ;;
-    tcodex) tcodex_proxy "$command" ;;
-    all)
-        section "tclaude"
-        "cmd_$command" || rc=1
-        if command -v tcodex >/dev/null 2>&1; then
-            section "tcodex"
-            tcodex_proxy "$command" || rc=1
-        fi
-        return "$rc"
-        ;;
-    *) error "expected tclaude or tcodex, got '$target'"; return 1 ;;
+    tclaude | all) "cmd_$command" ;;
+    *) error "expected tclaude, got '$target'"; return 1 ;;
     esac
 }
 
@@ -149,17 +134,11 @@ main() {
     case "${1:-status}" in
     status) cmd_gateways status "${2:-all}" ;;
     port) cmd_port ;;
-    url)
-        case "${2:-tclaude}" in
-        tclaude) cmd_url ;;
-        tcodex) tcodex_proxy url ;;
-        *) error "url: expected tclaude or tcodex"; return 1 ;;
-        esac
-        ;;
+    url) cmd_url ;;
     env) cmd_env ;;
     start | ensure)
         if [ "$#" -gt 2 ]; then
-            error "$1: expected at most one gateway (tclaude or tcodex)"
+            error "$1: expected at most one gateway (tclaude)"
             return 1
         fi
         cmd_gateways ensure "${2:-all}"

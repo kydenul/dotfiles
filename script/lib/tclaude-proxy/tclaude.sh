@@ -142,49 +142,12 @@ claude-opus-       200000  128000   true  false
 claude-sonnet-     200000  128000   true  false
 claude-haiku-      200000   64000   true  false
 claude-deepseek-   200000   64000  false  false
-claude-glm-        200000   64000  false  false
-claude-kimi-       200000   64000  false   true
-claude-hy4         200000   64000  false   true
+claude-deepseek-v4.1 200000  64000   true  false
+claude-glm-        200000   64000   true  false
+claude-kimi-       200000   64000   true   true
+claude-hy4         200000   64000   true   true
 claude-echo        200000   64000   true   true
-EOF
-)
-
-# Model ids that work upstream but are absent from /v1/models.
-#
-# 5.5 is advertised only as `claude-sonnet-5-5[1m]` / `claude-opus-5-5[1m]`, and
-# those `[1m]` variants are NOT registered upstream — the daemon rewrites them
-# to `claude-*-5.5-1m`, which APISIX answers with 400 11102 "service info not
-# found". The bare ids are registered and return 200.
-#
-# Dropping the suffix does not cost context: upstream enforces the same 1M cap
-# on the bare id. Measured 2026-10-13, identical for both models:
-#     665690 input tokens  -> 200 OK
-#    1024061 input tokens  -> 400 "prompt is too long: 1024061 tokens > 1000000 maximum"
-# Native claude agrees — its model table gives claude-sonnet-5-5 a
-# context.window of 1e6 with native_1m, and maps the bare and `[1m]` ids to the
-# same model object, so the client does not auto-compact early either.
-#
-# Listed explicitly rather than derived from every `[1m]` id because the window
-# here is measured, not assumed: an unmeasured bare id may well be a 200K
-# service, and telling pi otherwise would push it past a real limit.
-#
-# Fields: id | contextWindow | maxTokens | vision
-PI_EXTRA_MODELS=$(
-    cat <<'EOF'
-claude-sonnet-5-5  1000000  128000  true
-claude-opus-5-5    1000000  128000  true
-EOF
-)
-
-# Advertised by /v1/models but rejected upstream (400 11102 "service info not
-# found"; re-verified 2026-12-01 on tclaude 0.1.12). Left in pi's model list they
-# are dead picker entries, and they are what PI_EXTRA_MODELS replaces. Every other
-# `[1m]` id the gateway lists — and its bare form — returns 200.
-# Drop an id from here once upstream registers it.
-PI_EXCLUDE_MODELS=$(
-    cat <<'EOF'
-claude-sonnet-5-5[1m]
-claude-opus-5-5[1m]
+claude-minimax-    200000   64000   true  false
 EOF
 )
 
@@ -490,11 +453,6 @@ PY
         esac
     fi
 
-    if command -v tcodex >/dev/null 2>&1; then
-        section "8. tcodex gateway and pi wiring"
-        tcodex_proxy doctor || rc=1
-    fi
-
     echo ""
     if [ "$rc" -eq 0 ]; then
         success "${BOLD}all checks passed${NC}"
@@ -744,12 +702,12 @@ sync_pi_claude() {
     fi
 
     python3 - "$PI_MODELS" "$url" "$PLACEHOLDER_TOKEN" "$apply" \
-        "$PI_PROVIDER_KEY" "$PI_SESSION_ID" "$models" "$PI_MODEL_META" "$PI_EXTRA_MODELS" \
-        "$PI_EXCLUDE_MODELS" "$existing_only" "$quiet" <<'PY'
+        "$PI_PROVIDER_KEY" "$PI_SESSION_ID" "$models" "$PI_MODEL_META" \
+        "$existing_only" "$quiet" <<'PY'
 import fcntl, json, os, shutil, sys
 
-(path, url, token, apply, key, session_id, models_raw, meta_raw, extras_raw,
- exclude_raw, existing_only, quiet) = sys.argv[1:13]
+(path, url, token, apply, key, session_id, models_raw, meta_raw,
+ existing_only, quiet) = sys.argv[1:11]
 apply = apply == "1"
 existing_only = existing_only == "1"
 quiet = quiet == "1"
@@ -759,7 +717,7 @@ quiet = quiet == "1"
 if existing_only and not os.path.exists(path):
     sys.exit(0)
 
-# Serialize read/merge/write with tcodex's background port refresh. Dry-run
+# Serialize read/merge/write with the launchd refresh. Dry-run
 # remains read-only. Keep the descriptor alive until this process exits.
 if apply:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -810,25 +768,7 @@ def describe(model_id):
     return entry(model_id, ctx, max_tokens, vision, empty_sig)
 
 
-excluded = {line.strip() for line in exclude_raw.splitlines() if line.strip()}
-models = [
-    describe(line.strip())
-    for line in models_raw.splitlines()
-    if line.strip() and line.strip() not in excluded
-]
-
-# Working ids the gateway does not advertise — see PI_EXTRA_MODELS. Appended only
-# when absent, so this goes quiet the moment upstream lists the bare id itself.
-seen = {m["id"] for m in models}
-for line in extras_raw.splitlines():
-    parts = line.split()
-    if len(parts) != 4:
-        continue
-    model_id = parts[0]
-    if model_id in seen:
-        continue
-    models.append(entry(model_id, int(parts[1]), int(parts[2]), parts[3] == "true", False))
-    seen.add(model_id)
+models = [describe(line.strip()) for line in models_raw.splitlines() if line.strip()]
 
 provider = {
     "baseUrl": url,
@@ -921,23 +861,12 @@ print(f"         {change}  ({len(models)} models){backup}")
 PY
 }
 
-# Keep pi's tclaude model list following the gateway, the way tcodex.py refreshes
-# its provider on every ensure. Best effort: a dead gateway must not mark the
-# launchd job (or `ensure`) as failed.
+# Keep pi's tclaude model list following the gateway on every ensure. Best
+# effort: a dead gateway must not mark the launchd job (or `ensure`) as failed.
 refresh_pi_claude() {
     sync_pi_claude 1 ensure || true
 }
 
 sync_pi() {
-    local apply="$1" rc=0
-    sync_pi_claude "$apply" || rc=1
-    if command -v tcodex >/dev/null 2>&1; then
-        section "pi (tcodex)"
-        if [ "$apply" = "1" ]; then
-            tcodex_proxy sync --apply || rc=1
-        else
-            tcodex_proxy sync || rc=1
-        fi
-    fi
-    return "$rc"
+    sync_pi_claude "$1"
 }
