@@ -105,11 +105,6 @@ return {
           "^node_modules$",
           "^%.next$",
           "^%.nuxt$",
-          "^dist$",
-          "^build$",
-          "^out$",
-          "^target$", -- Rust/Java
-          "^vendor$", -- Go/PHP
 
           -- Package manager files
           "^%.pnpm%-store$",
@@ -132,7 +127,6 @@ return {
           "%.temp$",
 
           -- Coverage and test reports
-          "^coverage$",
           "^%.coverage$",
           "^%.pytest_cache$",
           "^%.nyc_output$",
